@@ -101,6 +101,17 @@ pub fn set_no_activate(enable: bool) {
     }
 }
 
+/// '항상 위' 를 Windows 에 바로 적용 (창 라이브러리 설정만으로는 최소화했다 다시 열어야 바뀌는 경우가 있다)
+pub fn set_topmost(on: bool) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
+    let hwnd = OWN_HWND.load(Ordering::SeqCst) as HWND;
+    if hwnd.is_null() {
+        return;
+    }
+    let after = if on { HWND_TOPMOST } else { HWND_NOTOPMOST };
+    unsafe { SetWindowPos(hwnd, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
+}
+
 /// QuickDeck 창을 다른 보통 창들 맨 앞으로 (포커스는 빼앗지 않는다). '항상 위' 를 끈 상태에서 클릭했을 때
 pub fn raise_own() {
     use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};

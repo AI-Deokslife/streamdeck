@@ -116,7 +116,9 @@ fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
 /// '항상 위' 설정 적용. 가장자리 자동 숨김을 켜 두면 숨었다 나올 때 보여야 하므로 항상 위로 둔다
 fn apply_on_top(app: &AppHandle, cfg: &Config) {
     if let Some(w) = main_window(app) {
-        let _ = w.set_always_on_top(cfg.always_on_top || cfg.auto_hide);
+        let top = cfg.always_on_top || cfg.auto_hide;
+        let _ = w.set_always_on_top(top);
+        winutil::set_topmost(top);
         // 창 라이브러리가 '항상 위' 를 바꾸면서 확장 스타일을 새로 써서 '포커스 안 뺏기'(NOACTIVATE)가 지워진다 → 다시 켠다
         // (편집 중에는 글자 입력을 위해 꺼 둔 상태를 유지)
         let editing = app.state::<AppState>().saved_size.lock().unwrap().is_some();
