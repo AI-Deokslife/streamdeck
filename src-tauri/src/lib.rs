@@ -113,6 +113,31 @@ fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window("main")
 }
 
+/// '항상 위' 설정 적용. 가장자리 자동 숨김을 켜 두면 숨었다 나올 때 보여야 하므로 항상 위로 둔다
+fn apply_on_top(app: &AppHandle, cfg: &Config) {
+    if let Some(w) = main_window(app) {
+        let _ = w.set_always_on_top(cfg.always_on_top || cfg.auto_hide);
+        // 창 라이브러리가 '항상 위' 를 바꾸면서 확장 스타일을 새로 써서 '포커스 안 뺏기'(NOACTIVATE)가 지워진다 → 다시 켠다
+        // (편집 중에는 글자 입력을 위해 꺼 둔 상태를 유지)
+        let editing = app.state::<AppState>().saved_size.lock().unwrap().is_some();
+        winutil::set_no_activate(!editing);
+    }
+}
+
+fn on_top(app: &AppHandle) -> bool {
+    let state = app.state::<AppState>();
+    let cfg = state.config.lock().unwrap();
+    cfg.always_on_top || cfg.auto_hide
+}
+
+/// QuickDeck 화면을 눌렀을 때: '항상 위' 를 끈 상태면 다른 창들 앞으로 나온다 (포커스는 그대로)
+#[tauri::command]
+fn raise_window(app: AppHandle) {
+    if !on_top(&app) {
+        winutil::raise_own();
+    }
+}
+
 fn toggle_window(app: &AppHandle) {
     if let Some(w) = main_window(app) {
         // 가장자리에 숨어 있었으면 숨기기 대신 꺼내기
@@ -123,6 +148,7 @@ fn toggle_window(app: &AppHandle) {
             let _ = w.hide();
         } else {
             let _ = w.show();
+            winutil::raise_own();
         }
     }
 }
@@ -132,6 +158,7 @@ pub(crate) fn show_window(app: &AppHandle) {
     if let Some(w) = main_window(app) {
         let _ = w.show();
         let _ = w.unminimize();
+        winutil::raise_own();
     }
 }
 
@@ -211,6 +238,7 @@ fn take_startup_notices(state: State<AppState>) -> Vec<String> {
 fn save_config(app: AppHandle, state: State<AppState>, cfg: Config) -> Result<Vec<String>, String> {
     config::save(&app, &cfg)?;
     autohide::set_enabled(cfg.auto_hide);
+    apply_on_top(&app, &cfg);
     *state.config.lock().unwrap() = cfg.clone();
     remote::bump_version(&app); // 휴대폰 리모컨 화면도 새로 받게
     Ok(register_hotkeys(&app, &cfg))
@@ -639,6 +667,7 @@ pub fn run() {
             let state = app.state::<AppState>();
             autohide::set_enabled(cfg.auto_hide);
             autohide::start();
+            apply_on_top(&handle, &cfg);
             let hover_app = handle.clone();
             winutil::start_hover_watcher(move |inside| {
                 let _ = hover_app.emit("mouse-inside", inside);
@@ -664,6 +693,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             installed_browsers,
+            raise_window,
             get_config,
             take_startup_notices,
             save_config,

@@ -170,6 +170,9 @@ pub struct Config {
     /// 화면 가장자리에 붙이면 마우스가 떠날 때 숨기기
     #[serde(default)]
     pub auto_hide: bool,
+    /// 항상 다른 창보다 위에 두기 (기본 켜짐). 끄면 보통 프로그램처럼 다른 창에 덮이고, 누르면 앞으로 나온다
+    #[serde(default = "default_true")]
+    pub always_on_top: bool,
     /// 투명도를 낮췄을 때 뒤가 비치는 모양: "clear"(맑게, 기본) / "blur"(흐린 유리)
     #[serde(default)]
     pub glass: String,
@@ -179,6 +182,10 @@ pub struct Config {
 }
 
 fn default_fade_all() -> bool {
+    true
+}
+
+fn default_true() -> bool {
     true
 }
 
@@ -220,6 +227,7 @@ impl Default for Config {
             auto_hide: false,
             glass: String::new(),
             fade_all: true,
+            always_on_top: true,
             buttons: vec![
                 btn("b1", "메모장", "📝", "#2b6cb0", "", Action::Launch { target: "notepad.exe".into(), args: String::new() }),
                 btn("b2", "계산기", "🧮", "#2f855a", "", Action::Launch { target: "calc.exe".into(), args: String::new() }),

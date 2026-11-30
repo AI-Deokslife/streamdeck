@@ -101,6 +101,21 @@ pub fn set_no_activate(enable: bool) {
     }
 }
 
+/// QuickDeck 창을 다른 보통 창들 맨 앞으로 (포커스는 빼앗지 않는다). '항상 위' 를 끈 상태에서 클릭했을 때
+pub fn raise_own() {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
+    let hwnd = OWN_HWND.load(Ordering::SeqCst) as HWND;
+    if hwnd.is_null() {
+        return;
+    }
+    // 포커스가 없는 창은 HWND_TOP 으로는 앞 창 위로 못 올라간다 → 잠깐 '항상 위' 로 올렸다가 바로 푼다 (위치는 맨 앞에 남는다)
+    let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+    unsafe {
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags);
+        SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
+    }
+}
+
 // ---------------- 프로그램 정보 ----------------
 
 /// 창을 만든 프로세스의 실행 파일 전체 경로

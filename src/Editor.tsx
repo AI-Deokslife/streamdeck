@@ -1422,6 +1422,19 @@ export function SettingsEditor({
       <label className="check">
         <input
           type="checkbox"
+          checked={config.alwaysOnTop ?? true}
+          onChange={(e) => onChange({ ...config, alwaysOnTop: e.target.checked })}
+        />
+        항상 맨 위에 두기
+      </label>
+      <p className="hint">
+        켜 두면 QuickDeck이 늘 다른 창보다 위에 떠 있어요. 끄면 보통 프로그램처럼 다른 창을 누를 때 그 아래로 가려지고,
+        QuickDeck을 누르거나 창 보이기 단축키를 누르면 다시 앞으로 나와요. (가장자리 자동 숨김을 켜면 항상 위에 있어요)
+      </p>
+
+      <label className="check">
+        <input
+          type="checkbox"
           checked={!!config.autoHide}
           onChange={(e) => onChange({ ...config, autoHide: e.target.checked })}
         />

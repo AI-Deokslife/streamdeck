@@ -66,6 +66,8 @@ export interface Config {
   clearOnHover?: boolean;
   /** 화면 가장자리에 붙이면 자동으로 숨기기 */
   autoHide?: boolean;
+  /** 항상 다른 창보다 위에 (기본 켜짐) */
+  alwaysOnTop?: boolean;
 }
 
 /** "apple" 은 예전 버전에서 쓰던 값 (지금은 "auto" 로 다룬다) */
