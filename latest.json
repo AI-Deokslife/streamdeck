@@ -1,0 +1,15 @@
+{
+  "version": "0.9.24",
+  "notes": "설정 버튼을 편집과 따로",
+  "pub_date": "2026-12-05T18:06:47.018Z",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUa0gxSFd1UDRHYWxBY3JjaUpYSUVaWjBlUWU5K1RKSU5SU3N5dVdpanJ3L3RRZHNGNHFEQnpPaXMvamFaS0VUU3czUm9EU3lpWERHOEVtVDdxNjJ0UU1GZlZlam1VcVFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDk0MDA0CWZpbGU6UXVpY2tEZWNrXzAuOS4yNF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC45LjI0ClhhcHdCUmZwdXBTcWNrT1BJTE9kejVZVWNmMlNZa0dyVmVqWW9tbHc5R01KS0F5ZU91M1doUE9RamFndnR0dGZidWlDUjRZSzJBbm5ZQ2Z1TFU3REJ3PT0K",
+      "url": "https://api.github.com/repos/AI-Deokslife/streamdeck/releases/assets/837690654"
+    },
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUa0gxSFd1UDRHYWxBY3JjaUpYSUVaWjBlUWU5K1RKSU5SU3N5dVdpanJ3L3RRZHNGNHFEQnpPaXMvamFaS0VUU3czUm9EU3lpWERHOEVtVDdxNjJ0UU1GZlZlam1VcVFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDk0MDA0CWZpbGU6UXVpY2tEZWNrXzAuOS4yNF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC45LjI0ClhhcHdCUmZwdXBTcWNrT1BJTE9kejVZVWNmMlNZa0dyVmVqWW9tbHc5R01KS0F5ZU91M1doUE9RamFndnR0dGZidWlDUjRZSzJBbm5ZQ2Z1TFU3REJ3PT0K",
+      "url": "https://api.github.com/repos/AI-Deokslife/streamdeck/releases/assets/837690654"
+    }
+  }
+}
