@@ -103,7 +103,7 @@ fn register_on_startup(app: &AppHandle, cfg: &mut Config) -> Vec<String> {
             let _ = config::save(app, cfg);
             notices = trial_notices;
             notices.push(format!(
-                "창 보이기/숨기기 단축키 '{old}'를 다른 프로그램이 쓰고 있어서 '{cand}'로 바꿨어요. 편집(✏️)에서 변경할 수 있어요."
+                "창 보이기/숨기기 단축키 '{old}'를 다른 프로그램이 쓰고 있어서 '{cand}'로 바꿨어요. 오른쪽 위 ⚙ 설정에서 바꿀 수 있어요."
             ));
             return notices;
         }
@@ -605,6 +605,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let autostart_on = app.autolaunch().is_enabled().unwrap_or(false);
     let toggle = MenuItem::with_id(app, "toggle", "보이기 / 숨기기", true, None::<&str>)?;
     let edit = MenuItem::with_id(app, "edit", "버튼 편집", true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", "설정", true, None::<&str>)?;
     let auto = CheckMenuItem::with_id(app, "autostart", "Windows 시작 시 자동 실행", true, autostart_on, None::<&str>)?;
     let update = MenuItem::with_id(app, "update", "업데이트 확인", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "종료", true, None::<&str>)?;
@@ -613,7 +614,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     // 맨 아래: 지금 버전과 만든 사람 (누를 수 없는 안내 줄)
     let version = app.package_info().version.to_string();
     let about = MenuItem::with_id(app, "about", format!("QuickDeck v{version} · 제작 Lee EunDeok"), false, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&toggle, &edit, &sep, &auto, &update, &quit, &sep2, &about])?;
+    let menu = Menu::with_items(app, &[&toggle, &edit, &settings, &sep, &auto, &update, &quit, &sep2, &about])?;
 
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().cloned().expect("앱 아이콘 없음"))
@@ -625,6 +626,10 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             "edit" => {
                 show_window(app);
                 let _ = app.emit("open-editor", ());
+            }
+            "settings" => {
+                show_window(app);
+                let _ = app.emit("open-settings", ());
             }
             "autostart" => {
                 let al = app.autolaunch();

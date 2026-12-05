@@ -102,7 +102,7 @@
       const q = (s) => [...document.querySelectorAll(s)];
       const tile = (t) => q(".tile").find((x) => x.textContent.includes(t));
       const edit = () => q("header button").find((b) => b.title === "버튼 편집")?.click();
-      const openSettings = () => [...document.querySelectorAll(".nav-btn")].find((b) => b.textContent.trim() === "설정")?.click();
+      const openSettings = () => document.querySelector('header button[aria-label="설정"]')?.click();
       const scrollPanelTo = (el) => { const p = document.querySelector(".modal-body"); if (p && el) p.scrollTop = el.offsetTop - 8; };
       const label = (t) => q(".editor label").find((l) => l.textContent.trim().startsWith(t));
 
@@ -117,15 +117,15 @@
         if (view === "edit-multi") { edit(); await wait(150); tile("아침 루틴")?.click(); await wait(150); q(".step-head")[1]?.click(); await wait(100); scrollPanelTo(document.querySelector(".steps")); }
         if (view === "edit-url") { edit(); await wait(150); tile("업무포털")?.click(); await wait(150); scrollPanelTo(label("주소")); }
         if (view === "edit-secret") { edit(); await wait(150); tile("업무포털 비번")?.click(); await wait(150); scrollPanelTo(label("비밀 텍스트")); }
-        if (view === "settings") { edit(); await wait(250); openSettings(); await wait(700); scrollPanelTo(label("화면 테마")); }
-        if (view === "settings-2") { edit(); await wait(250); openSettings(); await wait(700); scrollPanelTo(label("프로그램 프리셋")); }
+        if (view === "settings") { openSettings(); await wait(700); scrollPanelTo(label("화면 테마")); }
+        if (view === "settings-2") { openSettings(); await wait(700); scrollPanelTo(label("프로그램 프리셋")); }
         if (view === "widgets-edit") { edit(); await wait(150); tile("라면")?.click(); }
         if (view === "clip-all" || view === "clip-one") { const h = L["clip-queue"]?.[0]; if (h) window["_" + h]({ event: "clip-queue", payload: view === "clip-all" ? { mode: "all", index: 0, total: 3 } : { mode: "one", index: 2, total: 3 } }); }
         if (view === "update") { const h = L["update-available"]?.[0]; if (h) window["_" + h]({ event: "update-available", payload: { version: "0.7.9", current: "0.7.8", notes: "", headline: "휴대폰 리모컨 버튼 크기 조절" } }); }
-        if (view === "settings-look") { edit(); await wait(250); openSettings(); await wait(700); scrollPanelTo(label("창 투명도")); }
-        if (view === "settings-usb") { edit(); await wait(400); openSettings(); await wait(700); scrollPanelTo(label("휴대폰 리모컨")); }
-        if (view === "settings-usb-wait") { edit(); await wait(400); openSettings(); await wait(700); [...document.querySelectorAll(".remote-via button")][1]?.click(); await wait(150); scrollPanelTo(label("휴대폰 리모컨")); }
-        if (view === "settings-remote") { edit(); await wait(400); openSettings(); await wait(700); scrollPanelTo(label("휴대폰 리모컨")); }
+        if (view === "settings-look") { openSettings(); await wait(700); scrollPanelTo(label("창 투명도")); }
+        if (view === "settings-usb") { openSettings(); await wait(700); scrollPanelTo(label("휴대폰 리모컨")); }
+        if (view === "settings-usb-wait") { openSettings(); await wait(700); [...document.querySelectorAll(".remote-via button")][1]?.click(); await wait(150); scrollPanelTo(label("휴대폰 리모컨")); }
+        if (view === "settings-remote") { openSettings(); await wait(700); scrollPanelTo(label("휴대폰 리모컨")); }
         await wait(300);
         document.title = "READY";
       })();

@@ -154,14 +154,19 @@ export default function App() {
     };
   }, [showToast, syncCurrentApp]);
 
-  // 트레이 메뉴의 "버튼 편집"
+  // 트레이 메뉴의 "버튼 편집" · "설정"
   useEffect(() => {
     const un = listen("open-editor", () => {
       if (config && !editing) startEdit(config);
     });
+    const un2 = listen("open-settings", () => {
+      if (config && !editing) openSettings();
+    });
     return () => {
       un.then((f) => f());
+      un2.then((f) => f());
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config, editing, startEdit]);
 
   // 폴더 전역 단축키 → 그 폴더 열기
@@ -380,9 +385,22 @@ export default function App() {
   }, []);
   const mini = !editing && (winSize.h < 170 || winSize.w < 230);
 
-  // 편집 팝업: 버튼을 누르면 그 버튼 편집, 머리줄 '설정'을 누르면 전체 설정
+  // 편집 팝업: 버튼을 누르면 그 버튼 편집
+  // 설정(⚙)은 편집과 따로 연다: 안에서는 편집 모드와 같은 준비(창 키우기·단축키 잠시 해제)를 하고, 닫으면 저장한다
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOnly, setSettingsOnly] = useState(false);
+  async function openSettings() {
+    if (!config || editing) return;
+    await startEdit(config);
+    setSettingsOnly(true);
+    setSettingsOpen(true);
+  }
   function closeModal() {
+    if (settingsOnly) {
+      // 바뀐 게 없으면 '저장했어요' 알림 없이 닫는다
+      finishEdit(JSON.stringify(draft) !== JSON.stringify(config));
+      return;
+    }
     setSelectedId(null);
     setSettingsOpen(false);
   }
@@ -425,10 +443,13 @@ export default function App() {
   // 편집 중 단축키 (Ctrl+C 복사, Ctrl+V 붙여넣기, Ctrl+D 복제). 핸들러는 매 렌더마다 최신으로 바꿔 끼운다
   const editKeys = useRef<(e: KeyboardEvent) => void>(undefined);
   const modalOpen = editing && (!!selectedId || settingsOpen);
+  // Esc 는 늘 지금의 closeModal 을 부른다 (설정을 닫을 때 바꾼 내용까지 저장되도록)
+  const closeModalRef = useRef(closeModal);
+  closeModalRef.current = closeModal;
   useEffect(() => {
     if (!modalOpen) return;
     const h = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeModal();
+      if (e.key === "Escape") closeModalRef.current();
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
@@ -611,6 +632,7 @@ export default function App() {
     setDraft(null);
     setSelectedId(null);
     setSettingsOpen(false);
+    setSettingsOnly(false);
     // 편집하는 동안 쉬었던 자동 전환을 지금 앞에 있는 프로그램 기준으로 다시 맞춘다
     editingRef.current = false;
     auto.current = null;
@@ -801,16 +823,6 @@ export default function App() {
         <div className="nav-side right" data-tauri-drag-region>
           {editing ? (
             <>
-              <button
-                className="nav-btn"
-                title="화면 테마, 칸 수, 프리셋, 휴대폰 리모컨, 백업"
-                onClick={() => {
-                  setSelectedId(null);
-                  setSettingsOpen(true);
-                }}
-              >
-                설정
-              </button>
               <button className="nav-btn bold" onClick={() => finishEdit(true)}>
                 {t("완료", "다 했어요")}
               </button>
@@ -819,6 +831,19 @@ export default function App() {
             <>
               <button className="nav-btn" title="버튼 편집" onClick={() => startEdit(config)}>
                 편집
+              </button>
+              <button
+                className="nav-icon gear"
+                title="설정 (화면 테마, 칸 수, 프리셋, 휴대폰 리모컨, 백업)"
+                aria-label="설정"
+                onClick={openSettings}
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                  <path
+                    fill="currentColor"
+                    d="M19.14 12.94a7.07 7.07 0 0 0 .06-.94 7.07 7.07 0 0 0-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.67 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.49.38 1.03.7 1.62.94l.36 2.54a.5.5 0 0 0 .5.42h3.84a.5.5 0 0 0 .5-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"
+                  />
+                </svg>
               </button>
               <button className="nav-icon" title="숨기기 (트레이에 남아 있어요)" onClick={() => invoke("hide_window")}>
                 <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
@@ -961,9 +986,17 @@ export default function App() {
                     {selected.label || "이름 없는 버튼"}
                   </>
                 ) : (
-                  "설정"
+                  <>
+                    <span className="modal-kicker">바꾼 것은 닫을 때 저장돼요</span>
+                    설정
+                  </>
                 )}
               </span>
+              {settingsOnly && (
+                <button type="button" className="modal-close ghost" onClick={() => finishEdit(false)} title="바꾼 것을 저장하지 않고 닫기">
+                  취소
+                </button>
+              )}
               <button type="button" className="modal-close" onClick={closeModal} title="닫기 (Esc)">
                 닫기
               </button>

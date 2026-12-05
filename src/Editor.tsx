@@ -1264,7 +1264,8 @@ export function fmtBytes(n: number): string {
 
 /** PC → 휴대폰 보내기: 맡겨 둔 파일·글 목록 */
 function OutboxBox({ onNotice }: { onNotice: (text: string, kind?: "error" | "info") => void }) {
-  const [items, setItems] = useState<OutItem[]>([]);
+  const [items, setRawItems] = useState<OutItem[]>([]);
+  const setItems = (v: OutItem[] | null | undefined) => setRawItems(Array.isArray(v) ? v : []);
   useEffect(() => {
     const load = () => invoke<OutItem[]>("outbox_list").then(setItems).catch(() => {});
     load();
