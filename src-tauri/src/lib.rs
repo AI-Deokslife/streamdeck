@@ -6,6 +6,7 @@ mod config;
 mod favicon;
 mod icon;
 mod media;
+mod outbox;
 mod receive;
 mod remote;
 mod remotecrypt;
@@ -322,6 +323,73 @@ fn apply_window_glass(app: &AppHandle, blur: bool) -> Result<(), String> {
 #[tauri::command]
 fn set_remote_receive(app: AppHandle, clip_image: Option<bool>, reset_dir: Option<bool>) -> remote::RemoteStatus {
     remote::set_receive(&app, reset_dir.filter(|r| *r).map(|_| String::new()), clip_image)
+}
+
+// ---------- PC → 휴대폰 보내기 ----------
+
+#[tauri::command]
+fn outbox_list() -> Vec<outbox::ItemView> {
+    outbox::list()
+}
+
+/// 휴대폰으로 보낼 파일 고르기 (여러 개)
+#[tauri::command]
+async fn outbox_pick(app: AppHandle) -> Result<Vec<outbox::ItemView>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri_plugin_dialog::DialogExt;
+        let picked = app.dialog().file().set_title("휴대폰으로 보낼 파일").blocking_pick_files().unwrap_or_default();
+        let mut errors = Vec::new();
+        for f in picked {
+            match f.into_path() {
+                Ok(p) => {
+                    if let Err(e) = outbox::add_file(p) {
+                        errors.push(e);
+                    }
+                }
+                Err(e) => errors.push(e.to_string()),
+            }
+        }
+        if let Some(e) = errors.into_iter().next() {
+            return Err(e);
+        }
+        Ok(outbox::list())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// 창에 끌어다 놓은 파일: 본문 = 파일 내용, 머리 x-name = 파일 이름 (주소 인코딩)
+#[tauri::command]
+fn outbox_drop(request: tauri::ipc::Request) -> Result<outbox::ItemView, String> {
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("파일 내용을 받지 못했어요".into());
+    };
+    let name = request
+        .headers()
+        .get("x-name")
+        .and_then(|v| v.to_str().ok())
+        .map(remote::percent_decode)
+        .unwrap_or_else(|| "파일".into());
+    outbox::add_bytes(&name, data)
+}
+
+/// 지금 복사해 둔 글(또는 직접 준 글)을 휴대폰으로
+#[tauri::command]
+fn outbox_text(text: Option<String>) -> Result<outbox::ItemView, String> {
+    let text = match text {
+        Some(t) => t,
+        None => arboard::Clipboard::new().and_then(|mut c| c.get_text()).map_err(|_| "클립보드에 글이 없어요. 먼저 글을 복사(Ctrl+C)해 주세요".to_string())?,
+    };
+    outbox::add_text(&text)
+}
+
+#[tauri::command]
+fn outbox_remove(id: Option<String>) -> Vec<outbox::ItemView> {
+    match id {
+        Some(id) => outbox::remove(&id),
+        None => outbox::clear(),
+    }
+    outbox::list()
 }
 
 /// 받을 폴더 고르기 (취소하면 그대로)
@@ -687,6 +755,7 @@ pub fn run() {
             *state.config.lock().unwrap() = cfg;
             *state.startup_notices.lock().unwrap() = notices;
             build_tray(&handle)?;
+            outbox::clear_temp();
             remote::start_if_enabled(&handle);
             widgets::start_watcher(handle.clone());
             // 켠 뒤 잠시 있다가 새 버전 확인 (조용히: 없거나 실패하면 아무 말 안 함)
@@ -706,6 +775,12 @@ pub fn run() {
             get_toggles,
             get_widgets,
             updates::install_update,
+            updates::whats_new,
+            outbox_list,
+            outbox_pick,
+            outbox_drop,
+            outbox_text,
+            outbox_remove,
             updates::snooze_update,
             activate_app,
             resolve_app_path,

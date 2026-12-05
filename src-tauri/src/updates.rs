@@ -5,7 +5,7 @@ use std::{
     sync::Mutex,
     time::{Duration, Instant},
 };
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::UpdaterExt;
 
 #[derive(Serialize, Clone)]
@@ -137,6 +137,31 @@ fn friendly_error(e: &str) -> String {
         "인터넷에 연결할 수 없어서 업데이트를 확인하지 못했어요".into()
     } else {
         format!("업데이트를 확인하지 못했어요 ({e})")
+    }
+}
+
+/// 마지막으로 켰던 버전을 적어 두는 파일
+const SEEN_FILE: &str = "seen-version.txt";
+
+/// 업데이트 뒤 처음 켰을 때: 지난번에 쓰던 버전(그 뒤로 바뀐 점을 보여 준다). 아니면 None.
+/// 처음 설치했을 때는 보여 줄 것이 없다.
+#[tauri::command]
+pub fn whats_new(app: AppHandle) -> Option<String> {
+    let dir = app.path().app_config_dir().ok()?;
+    let seen_path = dir.join(SEEN_FILE);
+    let current = app.package_info().version.to_string();
+    let prev = std::fs::read_to_string(&seen_path).ok().map(|s| s.trim().to_string());
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::write(&seen_path, &current);
+    match prev {
+        Some(p) if !p.is_empty() && p != current => Some(p),
+        Some(_) => None,
+        // 이 기능이 생기기 전 버전에서 올라온 경우: 설정 파일이 프로그램 파일보다 먼저 있었으면 업데이트로 본다
+        None => {
+            let cfg = dir.join("config.json").metadata().ok()?.modified().ok()?;
+            let exe = std::env::current_exe().ok()?.metadata().ok()?.modified().ok()?;
+            (cfg < exe).then(|| "0.9.20".to_string())
+        }
     }
 }
 

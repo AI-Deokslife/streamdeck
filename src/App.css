@@ -1875,6 +1875,113 @@ kbd {
   from { opacity: 0; transform: translateY(10px) scale(0.97); }
 }
 
+/* PC → 휴대폰 보내기 목록 */
+.out-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.out-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--fill);
+  font-size: 12.5px;
+}
+.out-list li + li {
+  margin-top: 4px;
+}
+.out-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--label);
+}
+.out-list small {
+  flex-shrink: 0;
+  color: var(--label-2);
+}
+.out-x {
+  flex-shrink: 0;
+  border: 0;
+  background: none;
+  color: var(--label-2);
+  cursor: pointer;
+  padding: 0 4px;
+}
+/* 창에 파일을 끌어 올렸을 때 */
+.drop-send {
+  position: absolute;
+  inset: 8px;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  border: 2.5px dashed var(--blue, #0a84ff);
+  border-radius: 16px;
+  background: rgba(10, 132, 255, 0.16);
+  backdrop-filter: blur(4px);
+  color: var(--label);
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+}
+.drop-send small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--label-2);
+}
+
+/* 업데이트 뒤 '바뀐 점' 팝업 */
+.whatsnew {
+  max-width: 460px;
+}
+.whatsnew-body {
+  padding: 6px 16px 4px;
+}
+.whatsnew-ver {
+  padding: 10px 0;
+}
+.whatsnew-ver + .whatsnew-ver {
+  border-top: 0.5px solid var(--separator);
+  opacity: 0.85;
+}
+.whatsnew-tag {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--blue, #0a84ff);
+}
+.whatsnew-ver ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--label);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.whatsnew-ver li + li {
+  margin-top: 4px;
+}
+.whatsnew-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 16px 14px;
+  border-top: 0.5px solid var(--separator);
+}
+.whatsnew-foot .update-go {
+  padding: 7px 22px;
+}
+
 /* 편집 중 아래쪽 한 줄 안내 */
 .edit-hint {
   margin: 0;

@@ -167,6 +167,19 @@
   .gear { border: 0; background: none; color: var(--bar-text); font-size: 20px; padding: 2px 4px; line-height: 1; }
   .gear[hidden] { display: none; }
   .gear.fs { font-size: 19px; }
+  .gear.inbtn { position: relative; font-size: 19px; }
+  .gear.inbtn i { position: absolute; top: -5px; right: -8px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #ff3b30; color: #fff; font: 700 11px/17px system-ui, sans-serif; font-style: normal; text-align: center; }
+  .gear.inbtn i:empty { display: none; }
+  .gear.inbtn.new { animation: in-bounce 1s ease 2; }
+  @keyframes in-bounce { 0%, 100% { transform: none; } 30% { transform: translateY(-5px); } 60% { transform: translateY(1px); } }
+  .inlist li { flex-wrap: wrap; }
+  .inlist li.text { align-items: flex-start; }
+  .inlist .tx { flex: 1 1 100%; order: 3; margin: 4px 0 0; max-height: 8.5em; overflow: auto; white-space: pre-wrap; word-break: break-all; font-size: 13.5px; line-height: 1.5; user-select: text; -webkit-user-select: text; }
+  .inlist .meta { display: block; font-size: 12px; opacity: 0.6; margin-top: 2px; }
+  .inlist .go { flex-shrink: 0; border: 0; border-radius: 99px; padding: 8px 14px; font: inherit; font-size: 13.5px; font-weight: 700; background: var(--accent); color: var(--accent-text, #fff); }
+  .inlist .go.ghost { background: rgba(128, 128, 128, 0.22); color: inherit; }
+  .inlist li.got .go:not(.ghost) { background: rgba(48, 209, 88, 0.22); color: #30d158; }
+  .inlist .thumbbig { flex: 1 1 100%; order: 4; max-width: 100%; max-height: 40vh; margin-top: 8px; border-radius: 10px; object-fit: contain; background: rgba(128, 128, 128, 0.15); }
   .gear.fs.on { color: var(--accent); }
 
   /* ---------- 아래 탭 ---------- */
@@ -505,7 +518,7 @@
 <header>
   <button class="back" id="back"><b>‹</b><span id="backText">뒤로</span></button>
   <h1 id="title">QuickDeck</h1>
-  <span class="hright"><span class="dot" id="dot" title="PC 연결 상태"></span><button class="gear fs" id="fsBtn" aria-label="전체 화면" title="전체 화면 (주소창 숨기기)" hidden>⛶</button><button class="gear" id="gear" aria-label="설정">⚙︎</button></span>
+  <span class="hright"><button class="gear inbtn" id="inBtn" aria-label="PC에서 보낸 파일" title="PC에서 보낸 파일" hidden>📥<i id="inBadge"></i></button><span class="dot" id="dot" title="PC 연결 상태"></span><button class="gear fs" id="fsBtn" aria-label="전체 화면" title="전체 화면 (주소창 숨기기)" hidden>⛶</button><button class="gear" id="gear" aria-label="설정">⚙︎</button></span>
 </header>
 <main id="grid" class="pane on"><div class="msg">PC 에 연결하는 중…</div></main>
 
@@ -598,6 +611,12 @@
     <div class="dk-picbtns"><button id="dkPick">사진 고르기</button><button id="dkPicDel">지우기</button></div><input type="file" id="dkPicIn" accept="image/*" hidden /></div>
   <div class="srow"><span>이 기기의 시작 화면<small id="startInfo">처음 화면</small></span></div>
   <button class="act" id="setStart">지금 보는 폴더를 시작 화면으로</button>
+</div>
+<div class="sheet" id="inSheet">
+  <div class="grab"></div>
+  <h2>📥 PC에서 보낸 것</h2>
+  <ul class="sendlist inlist" id="inList"></ul>
+  <p class="hintline">PC 의 QuickDeck 창에 파일을 끌어다 놓거나, 설정 → 휴대폰 리모컨의 <b>휴대폰으로 보내기</b>로 보내요. 10분이 지나면 목록에서 사라져요.</p>
 </div>
 <div class="toast" id="toast"></div>
 <div class="sendbox" id="sendBox">
@@ -974,6 +993,169 @@
 
   function setOnline(on) { dot.classList.toggle("off", !on); }
 
+  // ================= PC → 휴대폰 받기 =================
+  let outRev = -1;
+  let inItems = [];
+  let inKnown = null; // 처음 목록은 알림 없이
+  const inBtn = document.getElementById("inBtn");
+  const inBadge = document.getElementById("inBadge");
+  const inSheet = document.getElementById("inSheet");
+  const inList = document.getElementById("inList");
+  const gotIds = () => store.get("got", []);
+  const markGot = (id) => { const g = gotIds().filter((x) => x !== id); g.push(id); store.set("got", g.slice(-80)); };
+  const fmtSize = (n) => n >= 1048576 ? (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + "MB" : n >= 1024 ? Math.round(n / 1024) + "KB" : n + "B";
+  const MIME = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", heic: "image/heic", bmp: "image/bmp", pdf: "application/pdf", mp4: "video/mp4", mov: "video/quicktime", mp3: "audio/mpeg", m4a: "audio/mp4", txt: "text/plain", csv: "text/csv", zip: "application/zip" };
+  const extOf = (name) => (name.split(".").pop() || "").toLowerCase();
+  const iconOf = (name) => { const e = extOf(name); return /^(jpe?g|png|gif|webp|heic|bmp)$/.test(e) ? "🖼️" : /^(mp4|mov|avi|mkv)$/.test(e) ? "🎬" : /^(mp3|m4a|wav)$/.test(e) ? "🎵" : e === "pdf" ? "📕" : /^(hwp|hwpx|docx?|txt)$/.test(e) ? "📄" : /^(xlsx?|csv)$/.test(e) ? "📊" : /^(pptx?)$/.test(e) ? "📽️" : /^(zip|7z|rar)$/.test(e) ? "🗜️" : "📦"; };
+  async function loadInbox() {
+    let r;
+    try { r = await xcall("GET", "/api/outbox"); } catch { return; }
+    if (r.status !== 200 || !r.j.items) return;
+    inItems = r.j.items;
+    const got = gotIds();
+    const fresh = inItems.filter((it) => !got.includes(it.id));
+    inBadge.textContent = fresh.length ? String(fresh.length) : "";
+    inBtn.hidden = inItems.length === 0;
+    const ids = inItems.map((it) => it.id);
+    if (inKnown && fresh.some((it) => !inKnown.includes(it.id))) {
+      toast("📥 PC 에서 " + (fresh[0].kind === "text" ? "글" : "파일") + "이 왔어요 — 위쪽 📥 를 누르세요", 3500);
+      inBtn.classList.remove("new"); void inBtn.offsetWidth; inBtn.classList.add("new");
+    }
+    inKnown = ids;
+    paintInbox();
+    if (!inItems.length && inSheet.classList.contains("on")) openIn(false, true);
+  }
+  function paintInbox() {
+    const got = gotIds();
+    inList.innerHTML = "";
+    if (!inItems.length) { inList.innerHTML = '<li><span class="n">받을 것이 없어요</span></li>'; return; }
+    for (const it of inItems) {
+      const li = document.createElement("li");
+      li.className = (it.kind === "text" ? "text " : "") + (got.includes(it.id) ? "got" : "");
+      const mins = Math.max(1, Math.ceil(it.left / 60));
+      if (it.kind === "text") {
+        const isUrl = /^https?:\/\/\S+$/.test(it.text.trim());
+        li.innerHTML = `<span class="fi">📝</span><span class="n">${esc(it.name)}<span class="meta">글 · ${mins}분 뒤 사라져요</span></span>` +
+          (isUrl ? `<button class="go ghost" data-open>열기</button>` : "") + `<button class="go" data-copy>복사</button><div class="tx"></div>`;
+        li.querySelector(".tx").textContent = it.text;
+        li.querySelector("[data-copy]").addEventListener("click", () => {
+          if (copyText(it.text)) { markGot(it.id); li.classList.add("got"); toast("복사했어요 — 붙여 넣기 하세요"); refreshBadge(); }
+          else toast("복사하지 못했어요. 글을 길게 눌러 복사해 주세요");
+        });
+        const op = li.querySelector("[data-open]");
+        if (op) op.addEventListener("click", () => { markGot(it.id); refreshBadge(); window.open(it.text.trim(), "_blank"); });
+      } else {
+        li.innerHTML = `<span class="fi">${iconOf(it.name)}</span><span class="n">${esc(it.name)}<span class="meta">${fmtSize(it.size)} · ${mins}분 뒤 사라져요</span></span>` +
+          `<button class="go">${got.includes(it.id) ? "다시 받기" : "받기"}</button><span class="bar"><b></b></span>`;
+        li.querySelector(".go").addEventListener("click", (e) => download(it, li, e.currentTarget));
+      }
+      inList.appendChild(li);
+    }
+  }
+  function refreshBadge() {
+    const got = gotIds();
+    const n = inItems.filter((it) => !got.includes(it.id)).length;
+    inBadge.textContent = n ? String(n) : "";
+  }
+  function copyText(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch {}
+    ta.remove();
+    return ok;
+  }
+  /** 받기: 머리 nonce(24) + [길이 4바이트][암호문] 조각들 → 풀어서 저장 */
+  async function download(it, li, btn) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    const label = btn.textContent;
+    const bar = li.querySelector(".bar b");
+    try {
+      const r = await fetch("/api/xd", { method: "POST", body: seal({ id: it.id, ts: nowSec() }).text, cache: "no-store" });
+      if (r.status !== 200 || !(r.headers.get("Content-Type") || "").includes("octet-stream")) {
+        const text = await r.text();
+        let msg = "받지 못했어요";
+        try { msg = r.status === 403 ? JSON.parse(text).error : unseal(text).j.error; } catch {}
+        throw new Error(msg);
+      }
+      const total = Number(r.headers.get("Content-Length")) || 0;
+      const reader = r.body.getReader();
+      let buf = new Uint8Array(0), head = null, index = 0, recv = 0;
+      const parts = [];
+      const take = () => {
+        if (!head) { if (buf.length < 24) return false; head = buf.slice(0, 24); buf = buf.subarray(24); }
+        if (buf.length < 4) return false;
+        const len = new DataView(buf.buffer, buf.byteOffset, 4).getUint32(0);
+        if (len < 16 || len > 1024 * 1024 + 16) throw new Error("받은 내용이 이상해요");
+        if (buf.length < 4 + len) return false;
+        const nonce = new Uint8Array(24);
+        nonce.set(head.subarray(0, 16));
+        const dv = new DataView(nonce.buffer);
+        dv.setUint32(16, Math.floor(index / 4294967296));
+        dv.setUint32(20, index >>> 0);
+        const plain = nacl.secretbox.open(buf.subarray(4, 4 + len), nonce, KEY);
+        if (!plain) throw new Error("받은 내용이 바뀌었어요. 다시 받아 주세요");
+        parts.push(plain);
+        index++;
+        buf = buf.subarray(4 + len);
+        return true;
+      };
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        recv += value.length;
+        const nb = new Uint8Array(buf.length + value.length);
+        nb.set(buf); nb.set(value, buf.length);
+        buf = nb;
+        while (take()) {}
+        if (total) { const pct = Math.round((recv / total) * 100); bar.style.width = pct + "%"; btn.textContent = pct + "%"; }
+      }
+      const size = parts.reduce((a, p) => a + p.length, 0);
+      if (size !== it.size || buf.length) throw new Error("다 받지 못했어요. 다시 받아 주세요");
+      const blob = new Blob(parts, { type: MIME[extOf(it.name)] || "application/octet-stream" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = it.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      markGot(it.id);
+      li.classList.add("got");
+      refreshBadge();
+      if (blob.type.startsWith("image/") && !li.querySelector(".thumbbig")) {
+        const img = document.createElement("img");
+        img.className = "thumbbig";
+        img.src = url;
+        img.alt = it.name;
+        li.appendChild(img);
+        toast("받았어요 — 사진첩에 넣으려면 사진을 길게 눌러 저장하세요", 4000);
+      } else {
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        toast("받았어요 — 휴대폰의 다운로드(파일) 폴더를 보세요", 3500);
+      }
+      btn.textContent = "다시 받기";
+    } catch (e) {
+      toast(e.message || "받지 못했어요", 3500);
+      btn.textContent = label;
+    } finally {
+      btn.disabled = false;
+      bar.style.width = "0";
+    }
+  }
+  function openIn(on, viaScreen = false) {
+    inSheet.classList.toggle("on", on);
+    sheetBg.classList.toggle("on", on);
+    if (on) { paintInbox(); loadInbox(); pushBack(); }
+    else if (viaScreen) consumeBack();
+  }
+
   async function poll() {
     if (document.hidden) return;
     try {
@@ -995,6 +1177,7 @@
         updateStartInfo();
       }
       follow(j.activeFolder ?? null);
+      if (j.out !== undefined && j.out !== outRev) { outRev = j.out; loadInbox(); }
     } catch {
       setOnline(false);
     }
@@ -1315,7 +1498,11 @@
   const startInfo = document.getElementById("startInfo");
   const openSheet = (on) => { sheet.classList.toggle("on", on); sheetBg.classList.toggle("on", on); };
   document.getElementById("gear").addEventListener("click", () => { openSheet(true); pushBack(); });
-  sheetBg.addEventListener("click", () => { openSheet(false); consumeBack(); });
+  sheetBg.addEventListener("click", () => {
+    if (inSheet.classList.contains("on")) { openIn(false, true); return; }
+    openSheet(false); consumeBack();
+  });
+  inBtn.addEventListener("click", () => openIn(true));
   optFollow.checked = store.get("follow", true);
   optFollow.addEventListener("change", () => store.set("follow", optFollow.checked));
   const sizeBtns = [...document.querySelectorAll("#optSize button")];
@@ -1991,6 +2178,7 @@
   document.addEventListener("pointerdown", armHomeGuard, true);
   function handleBack() {
     if (sheet.classList.contains("on")) { openSheet(false); return true; }
+    if (inSheet.classList.contains("on")) { openIn(false); return true; }
     if (scanEl.classList.contains("on")) { scanClosingByBack = true; document.getElementById("scanCancel").click(); return true; }
     if (sendBox.classList.contains("on") && !sendBox.classList.contains("sending")) { sbHide(); return true; }
     // 다른 탭에 있으면 먼저 버튼 탭으로 (폴더는 버튼 탭에서만 보이니까)

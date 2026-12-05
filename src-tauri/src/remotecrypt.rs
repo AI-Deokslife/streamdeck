@@ -147,6 +147,73 @@ impl<R: Read> Read for FrameReader<'_, R> {
     }
 }
 
+/// 파일 한 조각의 평문 크기 (휴대폰이 보낼 때와 같게 1MB)
+pub const CHUNK: usize = 1024 * 1024;
+
+/// PC → 휴대폰: 파일을 암호화된 조각으로 바꾸며 읽어 주는 Read.
+/// 맨 앞 24바이트 = 머리 nonce, 그 뒤로 [암호문 길이 4바이트][암호문] 조각들 (FrameReader 와 같은 형식)
+pub struct FrameEncoder<R: Read> {
+    inner: R,
+    cipher: XSalsa20Poly1305,
+    base: [u8; 16],
+    index: u64,
+    out: Vec<u8>,
+    pos: usize,
+    remaining: u64,
+}
+
+impl<R: Read> FrameEncoder<R> {
+    pub fn new(inner: R, cipher: XSalsa20Poly1305, size: u64) -> Self {
+        let mut head = [0u8; 24];
+        getrandom(&mut head);
+        let mut base = [0u8; 16];
+        base.copy_from_slice(&head[..16]);
+        Self { inner, cipher, base, index: 0, out: head.to_vec(), pos: 0, remaining: size }
+    }
+
+    /// 보낼 전체 바이트 수 (응답의 Content-Length)
+    pub fn total_len(size: u64) -> u64 {
+        let frames = size.div_ceil(CHUNK as u64);
+        24 + frames * (4 + 16) + size
+    }
+
+    fn next_frame(&mut self) -> io::Result<bool> {
+        if self.remaining == 0 {
+            return Ok(false);
+        }
+        let want = (self.remaining as usize).min(CHUNK);
+        let mut plain = vec![0u8; want];
+        // 파일이 도중에 줄어들면 조각이 모자라 휴대폰 쪽에서 오류가 난다 (내용이 틀리게 가지는 않는다)
+        self.inner.read_exact(&mut plain)?;
+        let mut nonce = [0u8; 24];
+        nonce[..16].copy_from_slice(&self.base);
+        nonce[16..].copy_from_slice(&self.index.to_be_bytes());
+        let ct = self
+            .cipher
+            .encrypt(Nonce::from_slice(&nonce), plain.as_slice())
+            .map_err(|_| io::Error::other("암호화 실패"))?;
+        self.remaining -= want as u64;
+        self.index += 1;
+        self.out.clear();
+        self.out.extend_from_slice(&(ct.len() as u32).to_be_bytes());
+        self.out.extend_from_slice(&ct);
+        self.pos = 0;
+        Ok(true)
+    }
+}
+
+impl<R: Read> Read for FrameEncoder<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.pos >= self.out.len() && !self.next_frame()? {
+            return Ok(0);
+        }
+        let n = buf.len().min(self.out.len() - self.pos);
+        buf[..n].copy_from_slice(&self.out[self.pos..self.pos + n]);
+        self.pos += n;
+        Ok(n)
+    }
+}
+
 #[cfg(test)]
 pub mod tests {
     use super::*;
@@ -195,6 +262,22 @@ pub mod tests {
         assert!(check_fresh(n, now).is_ok());
         assert!(check_fresh(n, now).is_err(), "같은 요청 두 번은 안 됨");
         assert!(check_fresh([8u8; 24], now - MAX_SKEW - 5).is_err(), "오래된 요청");
+    }
+
+    #[test]
+    fn encoder_matches_reader() {
+        let c = cipher("k2");
+        for size in [0usize, 5, CHUNK, CHUNK + 7, 2 * CHUNK + 3] {
+            let data: Vec<u8> = (0..size as u32).map(|i| (i % 253) as u8).collect();
+            let mut enc = Vec::new();
+            FrameEncoder::new(data.as_slice(), cipher("k2"), size as u64).read_to_end(&mut enc).unwrap();
+            assert_eq!(enc.len() as u64, FrameEncoder::<&[u8]>::total_len(size as u64), "길이 {size}");
+            let mut head = [0u8; 24];
+            head.copy_from_slice(&enc[..24]);
+            let mut out = Vec::new();
+            FrameReader::new(&enc[24..], &c, head, size as u64).read_to_end(&mut out).unwrap();
+            assert_eq!(out, data);
+        }
     }
 
     #[test]

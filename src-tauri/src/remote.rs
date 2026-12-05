@@ -543,6 +543,11 @@ trait Host: Send + Sync + 'static {
     fn receive(&self, name: &str, batch: Option<(String, u32)>, body: &mut dyn Read) -> Result<Value, String>;
     /// 묶음 클립보드: 다음(1) / 이전(-1) / 모두(0)
     fn clip_step(&self, step: i32) -> Result<Value, String>;
+    /// PC 에서 휴대폰으로 보내려고 맡겨 둔 것: 목록 번호(바뀌면 커진다)와 목록
+    fn outbox_rev(&self) -> u64;
+    fn outbox(&self) -> Value;
+    /// 휴대폰이 받아 갈 파일: (이름, 크기, 내용)
+    fn outbox_file(&self, id: &str) -> Option<(String, u64, Box<dyn Read + Send>)>;
 }
 
 /// 휴대폰 트랙패드·키보드 탭에서 오는 조작
@@ -685,6 +690,19 @@ impl Host for AppHost {
     fn clip_step(&self, step: i32) -> Result<Value, String> {
         clip_step(&self.0, step)
     }
+    fn outbox_rev(&self) -> u64 {
+        crate::outbox::rev()
+    }
+    fn outbox(&self) -> Value {
+        json!({ "items": crate::outbox::list() })
+    }
+    fn outbox_file(&self, id: &str) -> Option<(String, u64, Box<dyn Read + Send>)> {
+        use tauri::Emitter;
+        let (name, size, path) = crate::outbox::file_for(id)?;
+        let f = std::fs::File::open(path).ok()?;
+        let _ = self.0.emit("outbox-taken", &name);
+        Some((name, size, Box::new(f)))
+    }
     fn media(&self) -> Value {
         let (volume, muted) = crate::media::volume().unwrap_or((0, false));
         json!({ "now": crate::media::now_playing(), "volume": volume, "muted": muted })
@@ -714,7 +732,7 @@ fn query(url: &str) -> Vec<(String, String)> {
         .unwrap_or_default()
 }
 
-fn percent_decode(s: &str) -> String {
+pub fn percent_decode(s: &str) -> String {
     let bytes = s.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
@@ -855,6 +873,36 @@ fn handle(host: &dyn Host, mut req: Request) {
                 Err(e) => respond_sealed(req, &cipher, 200, json!({ "ok": false, "error": e })),
             }
         }
+        // PC → 휴대폰 파일 받기: 본문 = 암호화된 {id, ts}, 답 = 머리 nonce + 암호화된 조각들
+        (Method::Post, "/api/xd") => {
+            let mut text = String::new();
+            let _ = req.as_reader().take(64 * 1024).read_to_string(&mut text);
+            let Some((nonce, plain)) = crate::remotecrypt::open(&cipher, &text) else {
+                return deny(req, WRONG_KEY);
+            };
+            let Ok(msg) = serde_json::from_slice::<Value>(&plain) else {
+                return deny(req, WRONG_KEY);
+            };
+            let ts = msg.get("ts").and_then(Value::as_u64).unwrap_or(0);
+            if let Err(e) = crate::remotecrypt::check_fresh(nonce, ts) {
+                return deny(req, e);
+            }
+            let id = msg.get("id").and_then(Value::as_str).unwrap_or("");
+            let Some((_name, size, file)) = host.outbox_file(id) else {
+                return respond_sealed(req, &cipher, 404, json!({ "ok": false, "error": "PC 에서 지웠거나 시간이 지나서 사라졌어요" }));
+            };
+            let len = crate::remotecrypt::FrameEncoder::<Box<dyn Read + Send>>::total_len(size);
+            let reader = crate::remotecrypt::FrameEncoder::new(file, cipher, size);
+            let _ = req.respond(Response::new(
+                tiny_http::StatusCode(200),
+                vec![header("Content-Type", "application/octet-stream"), header("Cache-Control", "no-store")],
+                reader,
+                Some(len as usize),
+                None,
+            )
+            // 길이를 미리 알려 주고 그대로 보낸다 (휴대폰이 진행률을 알 수 있게)
+            .with_chunked_threshold(usize::MAX));
+        }
         // 예전 방식(열쇠를 주소에 그대로 싣는 요청)은 더 이상 받지 않는다
         (_, p) if p.starts_with("/api/") => deny(req, WRONG_KEY),
         _ => respond_json(req, 404, json!({ "ok": false, "error": "없는 주소예요" })),
@@ -881,11 +929,13 @@ fn route(host: &dyn Host, method: &Method, inner: &str, body: &mut dyn Read) -> 
         (Method::Get, "/api/deck") => {
             let version = host.version();
             let active = host.active_folder();
+            let out = host.outbox_rev();
             if get("v").and_then(|v| v.parse::<u64>().ok()) == Some(version) {
-                return (200, json!({ "changed": false, "version": version, "activeFolder": active }));
+                return (200, json!({ "changed": false, "version": version, "activeFolder": active, "out": out }));
             }
             let mut deck = host.deck(version);
             deck["activeFolder"] = json!(active);
+            deck["out"] = json!(out);
             (200, deck)
         }
         (Method::Post, "/api/press") => {
@@ -906,6 +956,7 @@ fn route(host: &dyn Host, method: &Method, inner: &str, body: &mut dyn Read) -> 
         }
         (Method::Get, "/api/media") => (200, host.media()),
         (Method::Get, "/api/widgets") => (200, host.widgets()),
+        (Method::Get, "/api/outbox") => (200, host.outbox()),
         (Method::Post, "/api/control") => {
             let mut text = String::new();
             let _ = body.take(20_000).read_to_string(&mut text);
@@ -1082,6 +1133,16 @@ mod tests {
                 self.controls.lock().unwrap().push(format!("clip {step}"));
                 Ok(json!({ "ok": true, "mode": "one", "index": 1, "total": 2 }))
             }
+            fn outbox_rev(&self) -> u64 {
+                7
+            }
+            fn outbox(&self) -> Value {
+                json!({ "items": [{ "id": "abc", "kind": "file", "name": "자료.txt", "size": 2_100_000, "left": 500 }] })
+            }
+            fn outbox_file(&self, id: &str) -> Option<(String, u64, Box<dyn Read + Send>)> {
+                let data: Vec<u8> = (0..2_100_000u32).map(|i| (i % 249) as u8).collect();
+                (id == "abc").then(|| ("자료.txt".to_string(), data.len() as u64, Box::new(std::io::Cursor::new(data)) as Box<dyn Read + Send>))
+            }
             fn control(&self, c: Control) -> Result<(), String> {
                 self.controls.lock().unwrap().push(format!("{c:?}"));
                 Ok(())
@@ -1228,6 +1289,32 @@ mod tests {
         assert_eq!(kids[2]["minutes"], 5);
         assert_eq!(kids[2]["hasLong"], true);
         assert!(!deck.to_string().contains("\"left\""), "창 배치 방법도 감춤");
+
+        // PC → 휴대폰: 목록 번호는 버튼 목록 응답에 실려 오고, 파일은 암호화된 조각으로 받는다
+        assert!(x("GET", "/api/deck?v=999999").1.contains("\"out\":7"));
+        assert!(x("GET", "/api/outbox").1.contains("자료.txt"));
+        let down = |id: &str| -> (u16, Vec<u8>) {
+            let req = crate::remotecrypt::seal(&cipher, json!({ "id": id, "ts": crate::remotecrypt::now_secs() }).to_string().as_bytes());
+            let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            write!(s, "POST /api/xd HTTP/1.1\r\nHost: x\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{req}", req.len()).unwrap();
+            let mut out = Vec::new();
+            let _ = s.read_to_end(&mut out);
+            let split = out.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4;
+            let head = String::from_utf8_lossy(&out[..split]).to_string();
+            (head.split_whitespace().nth(1).unwrap().parse().unwrap(), out[split..].to_vec())
+        };
+        let (code, body) = down("abc");
+        assert_eq!(code, 200);
+        let mut head = [0u8; 24];
+        head.copy_from_slice(&body[..24]);
+        let mut got = Vec::new();
+        crate::remotecrypt::FrameReader::new(&body[24..], &cipher, head, 2_100_000).read_to_end(&mut got).unwrap();
+        assert_eq!(got.len(), 2_100_000);
+        assert!(got.iter().enumerate().all(|(i, b)| *b == (i % 249) as u8));
+        let (_, gone) = down("zzz");
+        let (_, plain) = crate::remotecrypt::open(&cipher, std::str::from_utf8(&gone).unwrap()).unwrap();
+        assert!(String::from_utf8_lossy(&plain).contains("사라졌어요"));
+        assert_eq!(raw("POST", "/api/xd", b"nope", 4).0, 403);
 
         // 휴대폰 화면 스크린샷 (QD_PHONE_SHOT=저장경로 를 주면) — 실제 서버에 붙어서 그린다
         if let Ok(dir) = std::env::var("QD_PHONE_SHOT") {

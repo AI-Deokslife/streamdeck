@@ -20,6 +20,8 @@ import {
   updateAt,
   updateById,
 } from "./tree";
+import { ChangeEntry, changesSince } from "./changelog";
+import { getVersion } from "@tauri-apps/api/app";
 import { AppFocus, Config, DeckButton, STYLE_THEMES, newButton } from "./types";
 import { WIDGET_TYPES, WidgetState, formatDate, widgetFace } from "./widgets";
 import "./App.css";
@@ -57,6 +59,8 @@ export default function App() {
   }, []);
   /** 새 버전 알림과 내려받는 중 진행률 */
   const [update, setUpdate] = useState<{ version: string; current: string; notes: string; headline: string } | null>(null);
+  const [dropOver, setDropOver] = useState(false);
+  const [whatsNew, setWhatsNew] = useState<{ version: string; entries: ChangeEntry[] } | null>(null);
   const [updating, setUpdating] = useState<{ got: number; total: number | null } | null>(null);
   // 휴대폰에서 한꺼번에 받은 사진: 클립보드 '모두' / '한 장씩' 상태
   type ClipQueue = { mode: "all" | "one" | "none"; index: number; total: number };
@@ -191,6 +195,81 @@ export default function App() {
     return () => window.clearInterval(h);
   }, [showsWidgets]);
 
+  // 업데이트 뒤 처음 켰을 때: 무엇이 바뀌었는지 한 번 보여 준다
+  useEffect(() => {
+    (async () => {
+      const prev = await invoke<string | null>("whats_new").catch(() => null);
+      if (!prev) return;
+      const version = await getVersion();
+      const entries = changesSince(prev, version);
+      if (entries.length) setWhatsNew({ version, entries });
+    })();
+  }, []);
+
+  // 창에 파일을 끌어다 놓으면 휴대폰으로 보낼 목록에 넣는다 (휴대폰 리모컨이 켜져 있을 때)
+  useEffect(() => {
+    let depth = 0;
+    // 편집 중에는 끌어다 놓은 그림이 버튼 이미지가 된다 → 보내기는 하지 않는다
+    const hasFiles = (e: DragEvent) =>
+      !editingRef.current && !!e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files");
+    const enter = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      depth++;
+      setDropOver(true);
+    };
+    const over = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    };
+    const leave = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (!depth) setDropOver(false);
+    };
+    const drop = async (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth = 0;
+      setDropOver(false);
+      const files = Array.from(e.dataTransfer?.files ?? []).filter((f) => f.size > 0 || f.type);
+      if (!files.length) {
+        showToast("폴더는 보낼 수 없어요. 파일을 끌어다 놓아 주세요");
+        return;
+      }
+      const st = await invoke<{ enabled: boolean }>("remote_status").catch(() => null);
+      if (!st?.enabled) {
+        showToast("휴대폰으로 보내려면 먼저 설정에서 '휴대폰 리모컨'을 켜 주세요");
+        return;
+      }
+      let ok = 0;
+      for (const f of files) {
+        if (f.size > 300 * 1024 * 1024) {
+          showToast(`'${f.name}'은(는) 너무 커요 (한 번에 최대 300MB)`);
+          continue;
+        }
+        try {
+          const data = new Uint8Array(await f.arrayBuffer());
+          await invoke("outbox_drop", data, { headers: { "x-name": encodeURIComponent(f.name) } });
+          ok++;
+        } catch (err) {
+          showToast(String(err));
+        }
+      }
+      if (ok) showToast(`📤 ${ok === 1 ? `'${files[0].name}'` : `${ok}개`}를 휴대폰으로 보낼게요 — 휴대폰 리모컨 위쪽 📥에서 받으세요`, "info", 5000);
+    };
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
+  }, [showToast]);
+
   // 자동 업데이트 알림
   useEffect(() => {
     const uns = [
@@ -207,6 +286,7 @@ export default function App() {
               : "";
         showToast(`📥 '${name}' 받았어요` + clip, "info", 5000);
       }),
+      listen<string>("outbox-taken", (e) => showToast(`📱 휴대폰이 '${e.payload}'를 받았어요`, "info", 3500)),
       listen<{ got: number; total: number | null }>("update-progress", (e) => setUpdating(e.payload)),
       listen<ClipQueue>("clip-queue", (e) => setClipQ(e.payload.mode === "none" ? null : e.payload)),
     ];
@@ -991,6 +1071,50 @@ export default function App() {
               </button>
             </>
           )}
+        </div>
+      )}
+
+      {dropOver && (
+        <div className="drop-send">
+          <div>
+            📤 놓으면 휴대폰으로 보내요
+            <small>휴대폰 리모컨 위쪽 📥에서 받아요</small>
+          </div>
+        </div>
+      )}
+
+      {whatsNew && (
+        <div
+          className="modal-bg"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setWhatsNew(null);
+          }}
+        >
+          <section className="modal whatsnew" role="dialog" aria-modal="true" aria-label="새로 바뀐 점">
+            <header className="modal-head">
+              <span className="modal-title">
+                <span className="modal-kicker">업데이트 완료</span>
+                🎉 v{whatsNew.version}에서 바뀐 점
+              </span>
+            </header>
+            <div className="modal-body whatsnew-body">
+              {whatsNew.entries.map((e) => (
+                <div key={e.version} className="whatsnew-ver">
+                  <div className="whatsnew-tag">v{e.version}</div>
+                  <ul>
+                    {e.items.map((it, i) => (
+                      <li key={i}>{it}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            <footer className="whatsnew-foot">
+              <button type="button" className="update-go" autoFocus onClick={() => setWhatsNew(null)}>
+                확인
+              </button>
+            </footer>
+          </section>
         </div>
       )}
 

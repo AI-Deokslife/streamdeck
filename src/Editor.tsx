@@ -1195,6 +1195,7 @@ function RemoteSection({ onNotice }: { onNotice: (text: string, kind?: "error" |
           </p>
         )}
         {st.error && <span className="keycap-hint warn">{st.error}</span>}
+        {st.enabled && <OutboxBox onNotice={onNotice} />}
         {st.enabled && (
           <div className="recv-box">
             <div className="recv-title">📥 휴대폰에서 받은 파일</div>
@@ -1234,6 +1235,84 @@ function RemoteSection({ onNotice }: { onNotice: (text: string, kind?: "error" |
         )}
       </div>
     </>
+  );
+}
+
+/** Rust outbox::ItemView */
+interface OutItem {
+  id: string;
+  kind: "file" | "text";
+  name: string;
+  size: number;
+  text?: string;
+  left: number;
+}
+
+export function fmtBytes(n: number): string {
+  if (n >= 1048576) return (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + "MB";
+  if (n >= 1024) return Math.round(n / 1024) + "KB";
+  return n + "B";
+}
+
+/** PC → 휴대폰 보내기: 맡겨 둔 파일·글 목록 */
+function OutboxBox({ onNotice }: { onNotice: (text: string, kind?: "error" | "info") => void }) {
+  const [items, setItems] = useState<OutItem[]>([]);
+  useEffect(() => {
+    const load = () => invoke<OutItem[]>("outbox_list").then(setItems).catch(() => {});
+    load();
+    // 창에 끌어다 놓은 것·남은 시간도 보이게
+    const t = window.setInterval(load, 3000);
+    return () => window.clearInterval(t);
+  }, []);
+  const pick = () =>
+    invoke<OutItem[]>("outbox_pick")
+      .then(setItems)
+      .catch((e) => onNotice(String(e)));
+  const sendText = () =>
+    invoke<OutItem>("outbox_text")
+      .then(() => invoke<OutItem[]>("outbox_list").then(setItems))
+      .then(() => onNotice("복사해 둔 글을 휴대폰으로 보냈어요", "info"))
+      .catch((e) => onNotice(String(e)));
+  const remove = (id?: string) => invoke<OutItem[]>("outbox_remove", { id: id ?? null }).then(setItems);
+  return (
+    <div className="recv-box">
+      <div className="recv-title">📤 휴대폰으로 보내기</div>
+      <p className="hint">
+        고른 파일·글은 휴대폰 리모컨 위쪽의 <b>📥</b>에 나타나요. QuickDeck 창에 파일을 <b>끌어다 놓아도</b> 돼요. 10분이
+        지나면 사라져요.
+      </p>
+      <div className="row">
+        <button type="button" className="small" onClick={pick}>
+          파일 고르기
+        </button>
+        <button type="button" className="small ghost" onClick={sendText} title="Ctrl+C로 복사해 둔 글을 휴대폰으로">
+          복사한 글 보내기
+        </button>
+        {items.length > 1 && (
+          <button type="button" className="small ghost" onClick={() => remove()}>
+            모두 지우기
+          </button>
+        )}
+      </div>
+      {items.length > 0 && (
+        <ul className="out-list">
+          {items.map((it) => (
+            <li key={it.id}>
+              <span className="out-ico">{it.kind === "text" ? "📝" : "📄"}</span>
+              <span className="out-name" title={it.text ?? it.name}>
+                {it.name}
+              </span>
+              <small>
+                {it.kind === "text" ? "글" : fmtBytes(it.size)} · {Math.max(1, Math.ceil(it.left / 60))}분
+              </small>
+              <button type="button" className="out-x" onClick={() => remove(it.id)} title="보내지 않기">
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
