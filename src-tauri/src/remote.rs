@@ -545,6 +545,8 @@ trait Host: Send + Sync + 'static {
     fn clip_step(&self, step: i32) -> Result<Value, String>;
     /// PC 에서 휴대폰으로 보내려고 맡겨 둔 것: 목록 번호(바뀌면 커진다)와 목록
     fn outbox_rev(&self) -> u64;
+    /// 프로젝터 화면을 가리고 있는지
+    fn cover_on(&self) -> bool;
     fn outbox(&self) -> Value;
     /// 휴대폰이 받아 갈 파일: (이름, 크기, 내용)
     fn outbox_file(&self, id: &str) -> Option<(String, u64, Box<dyn Read + Send>)>;
@@ -564,6 +566,8 @@ pub enum Control {
     Media(&'static str),
     Volume(i32),
     Mute,
+    /// 프로젝터 화면 가리기 켜기/끄기 (None = 바꾸기)
+    Cover(Option<bool>),
 }
 
 /// 쿼리/본문 → 조작. 값이 이상하면 None
@@ -589,6 +593,11 @@ fn parse_control(op: &str, get: &dyn Fn(&str) -> Option<String>, body: &str) -> 
         })),
         "volume" => num("v").map(|v| Control::Volume(v.clamp(0, 100))),
         "mute" => Some(Control::Mute),
+        "cover" => Some(Control::Cover(match get("on").as_deref() {
+            Some("1") => Some(true),
+            Some("0") => Some(false),
+            _ => None,
+        })),
         _ => None,
     }
 }
@@ -633,6 +642,13 @@ impl Host for AppHost {
             Control::Media(cmd) => crate::media::media_command(cmd),
             Control::Volume(v) => crate::media::set_volume(v),
             Control::Mute => crate::media::toggle_mute(),
+            Control::Cover(on) => {
+                match on {
+                    Some(v) => crate::cover::set(&self.0, v),
+                    None => crate::cover::toggle(&self.0),
+                };
+                Ok(())
+            }
         }
     }
     fn widgets(&self) -> Value {
@@ -692,6 +708,9 @@ impl Host for AppHost {
     }
     fn outbox_rev(&self) -> u64 {
         crate::outbox::rev()
+    }
+    fn cover_on(&self) -> bool {
+        crate::cover::is_on()
     }
     fn outbox(&self) -> Value {
         json!({ "items": crate::outbox::list() })
@@ -930,12 +949,14 @@ fn route(host: &dyn Host, method: &Method, inner: &str, body: &mut dyn Read) -> 
             let version = host.version();
             let active = host.active_folder();
             let out = host.outbox_rev();
+            let cover = host.cover_on();
             if get("v").and_then(|v| v.parse::<u64>().ok()) == Some(version) {
-                return (200, json!({ "changed": false, "version": version, "activeFolder": active, "out": out }));
+                return (200, json!({ "changed": false, "version": version, "activeFolder": active, "out": out, "cover": cover }));
             }
             let mut deck = host.deck(version);
             deck["activeFolder"] = json!(active);
             deck["out"] = json!(out);
+            deck["cover"] = json!(cover);
             (200, deck)
         }
         (Method::Post, "/api/press") => {
@@ -985,6 +1006,7 @@ fn deck_json(cfg: &config::Config, version: u64, toggles: &std::collections::Has
                     config::Action::Clock {} => ("clock", vec![]),
                     config::Action::Timer { .. } => ("timer", vec![]),
                     config::Action::SysInfo {} => ("sysinfo", vec![]),
+                    config::Action::Cover {} => ("cover", vec![]),
                     _ => ("button", vec![]),
                 };
                 let (alt_label, alt_icon) = match &b.action {
@@ -1136,6 +1158,9 @@ mod tests {
             fn outbox_rev(&self) -> u64 {
                 7
             }
+            fn cover_on(&self) -> bool {
+                true
+            }
             fn outbox(&self) -> Value {
                 json!({ "items": [{ "id": "abc", "kind": "file", "name": "자료.txt", "size": 2_100_000, "left": 500 }] })
             }
@@ -1271,10 +1296,12 @@ mod tests {
         assert!(x("POST", "/api/control?op=media&cmd=next").1.contains("\"ok\":true"));
         assert!(x("POST", "/api/control?op=volume&v=150").1.contains("\"ok\":true"));
         assert!(x("POST", "/api/control?op=mute").1.contains("\"ok\":true"));
+        assert!(x("POST", "/api/control?op=cover&on=1").1.contains("\"ok\":true"));
+        assert!(x("GET", "/api/deck?v=999999").1.contains("\"cover\":true"));
         let got = host.controls.lock().unwrap().clone();
         assert_eq!(
             got,
-            ["Move(5, -3)", "Click(\"right\")", "Key(\"ctrl+c\")", "Media(\"next\")", "Volume(100)", "Mute"],
+            ["Move(5, -3)", "Click(\"right\")", "Key(\"ctrl+c\")", "Media(\"next\")", "Volume(100)", "Mute", "Cover(Some(true))"],
             "볼륨은 100 을 넘지 않게"
         );
         assert_eq!(call("GET", "/api/media").0, 403);

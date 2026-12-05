@@ -357,6 +357,14 @@ function ActionFields({
           <p className="hint">지금 앞에 있는 창(이 프로그램 바로 전에 쓰던 창)을 옮겨요.</p>
         </>
       );
+    case "cover":
+      return (
+        <p className="hint">
+          누를 때마다 <b>QuickDeck이 없는 모니터(프로젝터)</b>를 까맣게 가렸다가 다시 보여 줘요. 선생님 화면은 그대로라서
+          정답이나 다른 창을 학생들에게 보여 주지 않고 준비할 수 있어요. 모니터가 하나뿐이면 그 화면을 가리고, 가린
+          화면을 누르면 돌아와요.
+        </p>
+      );
     case "clock":
       return <p className="hint">버튼에 지금 시각이 크게 보이고, 이름 자리에 날짜가 나와요.</p>;
     case "sysInfo":

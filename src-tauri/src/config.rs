@@ -57,6 +57,8 @@ pub enum Action {
     AiUsage {},
     /// 지금 앞에 있는 창 배치: left / right / maximize / minimize / center / nextMonitor
     Window { mode: String },
+    /// 프로젝터 화면 가리기: 누를 때마다 다른 모니터를 검게 덮었다가 다시 보인다
+    Cover {},
     /// 누를 때마다 first / second 를 번갈아 실행 (예: 마이크 끄기 ↔ 켜기).
     /// 켜진 상태(second 를 실행할 차례)에는 alt_label / alt_icon 을 보여준다
     Toggle {

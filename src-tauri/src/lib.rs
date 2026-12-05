@@ -3,6 +3,7 @@ mod apppath;
 mod autohide;
 mod capture;
 mod config;
+mod cover;
 mod favicon;
 mod icon;
 mod media;
@@ -665,6 +666,8 @@ pub fn run() {
                 .with_state_flags(
                     tauri_plugin_window_state::StateFlags::all() - tauri_plugin_window_state::StateFlags::VISIBLE,
                 )
+                // 화면 가리기 창은 위치를 기억하지 않는다 (켤 때마다 모니터에 맞춘다)
+                .with_denylist(&["cover0", "cover1", "cover2", "cover3", "cover4", "cover5"])
                 .build(),
         )
         .plugin(
@@ -776,6 +779,7 @@ pub fn run() {
             get_widgets,
             updates::install_update,
             updates::whats_new,
+            cover::set_cover,
             outbox_list,
             outbox_pick,
             outbox_drop,

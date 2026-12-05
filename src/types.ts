@@ -12,7 +12,8 @@ export type Action =
   | { type: "clock" }
   | { type: "timer"; minutes: number }
   | { type: "sysInfo" }
-  | { type: "window"; mode: WindowMode };
+  | { type: "window"; mode: WindowMode }
+  | { type: "cover" };
 
 export type WindowMode = "left" | "right" | "maximize" | "minimize" | "center" | "nextMonitor";
 export const WINDOW_MODES: { mode: WindowMode; label: string; icon: string }[] = [
@@ -27,11 +28,11 @@ export const WINDOW_MODES: { mode: WindowMode; label: string; icon: string }[] =
 export type ActionType = Action["type"];
 
 /** 버튼 하나에 바로 지정할 수 있는 동작 (기다리기는 단독으로 의미가 없음) */
-export const BUTTON_ACTION_TYPES: ActionType[] = ["folder", "launch", "keys", "url", "text", "script", "multi", "toggle", "window", "clock", "timer", "sysInfo"];
+export const BUTTON_ACTION_TYPES: ActionType[] = ["folder", "launch", "keys", "url", "text", "script", "multi", "toggle", "window", "cover", "clock", "timer", "sysInfo"];
 /** 토글의 처음/다시 누를 때, 길게 누르기에 넣을 수 있는 동작 */
-export const PART_ACTION_TYPES: ActionType[] = ["launch", "keys", "url", "text", "script", "multi", "window"];
+export const PART_ACTION_TYPES: ActionType[] = ["launch", "keys", "url", "text", "script", "multi", "window", "cover"];
 /** 멀티 액션의 단계로 넣을 수 있는 동작 */
-export const STEP_ACTION_TYPES: ActionType[] = ["launch", "keys", "url", "text", "script", "delay", "window"];
+export const STEP_ACTION_TYPES: ActionType[] = ["launch", "keys", "url", "text", "script", "delay", "window", "cover"];
 
 export interface DeckButton {
   id: string;
@@ -115,6 +116,7 @@ export const ACTION_LABELS: Record<ActionType, string> = {
   folder: "폴더 (안에 버튼 넣기)",
   toggle: "토글 (누를 때마다 번갈아)",
   window: "창 배치 (반쪽·최대화·모니터 이동)",
+  cover: "프로젝터 화면 가리기",
   clock: "시계",
   timer: "타이머",
   sysInfo: "CPU·메모리",
@@ -131,6 +133,7 @@ export const ACTION_ICONS: Record<ActionType, string> = {
   folder: "📂",
   toggle: "🔁",
   window: "🪟",
+  cover: "⬛",
   clock: "🕒",
   timer: "⏱",
   sysInfo: "📈",
@@ -160,6 +163,8 @@ export function summarizeAction(a: Action): string {
       return `${summarizeAction(a.first)} ↔ ${summarizeAction(a.second)}`;
     case "window":
       return WINDOW_MODES.find((m) => m.mode === a.mode)?.label ?? a.mode;
+    case "cover":
+      return "가리기 ↔ 보이기";
     case "clock":
       return "지금 시각";
     case "timer":
@@ -191,6 +196,8 @@ export function emptyAction(type: ActionType): Action {
       return { type, first: emptyAction("keys"), second: emptyAction("keys"), altLabel: "", altIcon: "" };
     case "window":
       return { type, mode: "left" };
+    case "cover":
+      return { type };
     case "clock":
       return { type };
     case "timer":
