@@ -7,6 +7,10 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    version: "0.9.23",
+    items: ["휴대폰 발표 탭의 ◀ 이전 / 다음 ▶ 버튼을 같은 크기로 맞췄어요.", "휴대폰 리모컨 위쪽 제목이 가운데에 오도록 다듬었어요."],
+  },
+  {
     version: "0.9.22",
     items: [
       "▶ 휴대폰 리모컨에 '발표' 탭이 생겼어요. 큰 ◀ 이전 / 다음 ▶ 버튼으로 파워포인트·한쇼·PDF를 넘기고, 발표 시간도 재 줘요.",
