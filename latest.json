@@ -1,0 +1,15 @@
+{
+  "version": "0.9.27",
+  "notes": "휴대폰 가로 화면에서 보내기 탭도 한 화면에",
+  "pub_date": "2026-12-06T16:57:12.765Z",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUa0gxSFd1UDRHYW1XUlcvVVhhWXJLL3UrOS8veXgrclJRUHZTWHhOVVdtWjBZQ09ObkpWSmovOWx3dDd6NlBRK01TZkRwcG9haWIwdG0wQ01tZnpIbzNIcnhvTS9vZXdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTc2MjMwCWZpbGU6UXVpY2tEZWNrXzAuOS4yN194NjQtc2V0dXAuZXhlCXZlcnNpb246MC45LjI3CjRxZHV2SjNnb0lSVmNyUjNRWmlaRkhtRUVxdzltcjVrd2NKR3VKckNsa0VNK1RyQThpbGloT2gvcFFGL1YydFZ4S3JhK2ZGNlpjNktGdWd5R0VzYURBPT0K",
+      "url": "https://api.github.com/repos/AI-Deokslife/streamdeck/releases/assets/841766949"
+    },
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUa0gxSFd1UDRHYW1XUlcvVVhhWXJLL3UrOS8veXgrclJRUHZTWHhOVVdtWjBZQ09ObkpWSmovOWx3dDd6NlBRK01TZkRwcG9haWIwdG0wQ01tZnpIbzNIcnhvTS9vZXdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTc2MjMwCWZpbGU6UXVpY2tEZWNrXzAuOS4yN194NjQtc2V0dXAuZXhlCXZlcnNpb246MC45LjI3CjRxZHV2SjNnb0lSVmNyUjNRWmlaRkhtRUVxdzltcjVrd2NKR3VKckNsa0VNK1RyQThpbGloT2gvcFFGL1YydFZ4S3JhK2ZGNlpjNktGdWd5R0VzYURBPT0K",
+      "url": "https://api.github.com/repos/AI-Deokslife/streamdeck/releases/assets/841766949"
+    }
+  }
+}
