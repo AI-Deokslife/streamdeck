@@ -9,6 +9,11 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    version: "0.9.27",
+    items: ["휴대폰을 가로로 눕혀도 보내기 탭이 한 화면에 다 보여요. 이제 모든 탭이 가로 화면에 맞아요."],
+    en: ["With the phone turned sideways, the Send tab now fits on one screen too, so every tab fits in landscape."],
+  },
+  {
     version: "0.9.26",
     items: ["휴대폰을 가로로 눕혀도 발표·키보드·음악 탭이 잘리지 않고 한 화면에 다 보여요."],
     en: ["With the phone turned sideways, the Present, Keyboard and Music tabs now fit on one screen."],
