@@ -1,3 +1,4 @@
+import { L } from "./i18n";
 // Rust의 config.rs 구조와 1:1로 맞춘 타입
 export type Action =
   | { type: "launch"; target: string; args: string }
@@ -17,12 +18,12 @@ export type Action =
 
 export type WindowMode = "left" | "right" | "maximize" | "minimize" | "center" | "nextMonitor";
 export const WINDOW_MODES: { mode: WindowMode; label: string; icon: string }[] = [
-  { mode: "left", label: "왼쪽 절반", icon: "◧" },
-  { mode: "right", label: "오른쪽 절반", icon: "◨" },
-  { mode: "maximize", label: "최대화", icon: "⬜" },
-  { mode: "minimize", label: "최소화", icon: "➖" },
-  { mode: "center", label: "가운데로", icon: "⊡" },
-  { mode: "nextMonitor", label: "다음 모니터로", icon: "🖥️" },
+  { mode: "left", get label() { return L("왼쪽 절반", "Left half"); }, icon: "◧" },
+  { mode: "right", get label() { return L("오른쪽 절반", "Right half"); }, icon: "◨" },
+  { mode: "maximize", get label() { return L("최대화", "Maximize"); }, icon: "⬜" },
+  { mode: "minimize", get label() { return L("최소화", "Minimize"); }, icon: "➖" },
+  { mode: "center", get label() { return L("가운데로", "Center"); }, icon: "⊡" },
+  { mode: "nextMonitor", get label() { return L("다음 모니터로", "Next monitor"); }, icon: "🖥️" },
 ];
 
 export type ActionType = Action["type"];
@@ -69,6 +70,8 @@ export interface Config {
   autoHide?: boolean;
   /** 항상 다른 창보다 위에 (기본 켜짐) */
   alwaysOnTop?: boolean;
+  /** 화면 언어: auto(Windows 언어) / ko / en */
+  language?: "auto" | "ko" | "en";
 }
 
 /** "apple" 은 예전 버전에서 쓰던 값 (지금은 "auto" 로 다룬다) */
@@ -95,7 +98,7 @@ export const STYLE_THEMES: Theme[] = ["baemin", "kakao", "toss", "line", "chalk"
 export const BROWSERS: { exe: string; name: string }[] = [
   { exe: "chrome.exe", name: "Chrome" },
   { exe: "msedge.exe", name: "Edge" },
-  { exe: "whale.exe", name: "네이버 웨일" },
+  { exe: "whale.exe", get name() { return L("네이버 웨일", "Naver Whale"); } },
   { exe: "firefox.exe", name: "Firefox" },
   { exe: "brave.exe", name: "Brave" },
   { exe: "opera.exe", name: "Opera" },
@@ -106,20 +109,20 @@ export function browserName(exe: string): string {
 }
 
 export const ACTION_LABELS: Record<ActionType, string> = {
-  launch: "프로그램 / 파일 실행",
-  keys: "단축키 보내기",
-  url: "웹사이트 열기",
-  text: "텍스트 입력",
-  script: "PowerShell 명령",
-  delay: "기다리기",
-  multi: "멀티 액션 (여러 동작 순서대로)",
-  folder: "폴더 (안에 버튼 넣기)",
-  toggle: "토글 (누를 때마다 번갈아)",
-  window: "창 배치 (반쪽·최대화·모니터 이동)",
-  cover: "프로젝터 화면 가리기",
-  clock: "시계",
-  timer: "타이머",
-  sysInfo: "CPU·메모리",
+  get launch() { return L("프로그램 / 파일 실행", "Open program / file"); },
+  get keys() { return L("단축키 보내기", "Send shortcut keys"); },
+  get url() { return L("웹사이트 열기", "Open website"); },
+  get text() { return L("텍스트 입력", "Type text"); },
+  get script() { return L("PowerShell 명령", "PowerShell command"); },
+  get delay() { return L("기다리기", "Wait"); },
+  get multi() { return L("멀티 액션 (여러 동작 순서대로)", "Multi-action (steps in order)"); },
+  get folder() { return L("폴더 (안에 버튼 넣기)", "Folder (buttons inside)"); },
+  get toggle() { return L("토글 (누를 때마다 번갈아)", "Toggle (alternate on each press)"); },
+  get window() { return L("창 배치 (반쪽·최대화·모니터 이동)", "Window layout (half, maximize, move monitor)"); },
+  get cover() { return L("프로젝터 화면 가리기", "Blank the projector"); },
+  get clock() { return L("시계", "Clock"); },
+  get timer() { return L("타이머", "Timer"); },
+  get sysInfo() { return L("CPU·메모리", "CPU & memory"); },
 };
 
 export const ACTION_ICONS: Record<ActionType, string> = {
@@ -143,34 +146,34 @@ export const ACTION_ICONS: Record<ActionType, string> = {
 export function summarizeAction(a: Action): string {
   switch (a.type) {
     case "launch":
-      return a.target || "(경로 없음)";
+      return a.target || L("(경로 없음)", "(no path)");
     case "keys":
-      return a.keys || "(키 없음)";
+      return a.keys || L("(키 없음)", "(no keys)");
     case "url":
       return a.browser ? `${a.url} (${browserName(a.browser)})` : a.url;
     case "text":
-      if (a.secret) return a.text ? "🔒 비밀 텍스트" : "🔒 (내용 없음)";
-      return a.text ? `"${a.text.slice(0, 20)}${a.text.length > 20 ? "…" : ""}"` : "(내용 없음)";
+      if (a.secret) return a.text ? L("🔒 비밀 텍스트", "🔒 Secret text") : L("🔒 (내용 없음)", "🔒 (empty)");
+      return a.text ? `"${a.text.slice(0, 20)}${a.text.length > 20 ? "…" : ""}"` : L("(내용 없음)", "(empty)");
     case "script":
-      return a.command.slice(0, 30) || "(명령 없음)";
+      return a.command.slice(0, 30) || L("(명령 없음)", "(no command)");
     case "delay":
-      return `${(a.ms / 1000).toFixed(a.ms % 1000 ? 1 : 0)}초`;
+      return `${(a.ms / 1000).toFixed(a.ms % 1000 ? 1 : 0)}${L("초", "s")}`;
     case "multi":
-      return `${a.steps.length}단계`;
+      return L(`${a.steps.length}단계`, `${a.steps.length} steps`);
     case "folder":
-      return `버튼 ${a.buttons.length}개`;
+      return L(`버튼 ${a.buttons.length}개`, `${a.buttons.length} buttons`);
     case "toggle":
       return `${summarizeAction(a.first)} ↔ ${summarizeAction(a.second)}`;
     case "window":
       return WINDOW_MODES.find((m) => m.mode === a.mode)?.label ?? a.mode;
     case "cover":
-      return "가리기 ↔ 보이기";
+      return L("가리기 ↔ 보이기", "Blank ↔ Show");
     case "clock":
-      return "지금 시각";
+      return L("지금 시각", "Current time");
     case "timer":
-      return `${a.minutes}분`;
+      return L(`${a.minutes}분`, `${a.minutes} min`);
     case "sysInfo":
-      return "사용률 표시";
+      return L("사용률 표시", "Shows usage");
   }
 }
 
@@ -210,7 +213,7 @@ export function emptyAction(type: ActionType): Action {
 export function newButton(): DeckButton {
   return {
     id: crypto.randomUUID(),
-    label: "새 버튼",
+    label: L("새 버튼", "New button"),
     icon: "⭐",
     color: "#0a84ff",
     hotkey: "",

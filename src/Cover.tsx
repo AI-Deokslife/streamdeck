@@ -1,3 +1,4 @@
+import { L } from "./i18n";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
@@ -50,7 +51,7 @@ export default function Cover() {
           userSelect: "none",
         }}
       >
-        화면을 가렸어요 · 누르면 다시 보여요
+        {L("화면을 가렸어요 · 누르면 다시 보여요", "Screen blanked · click to show it again")}
       </span>
     </div>
   );

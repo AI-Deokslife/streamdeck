@@ -181,6 +181,9 @@ pub struct Config {
     /// 투명도를 낮추면 버튼·글자도 같이 흐리게 (기본 켜짐. 끄면 바탕만 비침)
     #[serde(default = "default_fade_all")]
     pub fade_all: bool,
+    /// 화면 언어: "auto"(Windows 언어를 따름, 기본) / "ko" / "en"
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub language: String,
 }
 
 fn default_fade_all() -> bool {
@@ -220,6 +223,7 @@ fn btn(id: &str, label: &str, icon: &str, color: &str, hotkey: &str, action: Act
 
 impl Default for Config {
     fn default() -> Self {
+        use crate::i18n::l;
         Self {
             toggle_hotkey: "Ctrl+Shift+F12".into(),
             columns: 4,
@@ -230,15 +234,16 @@ impl Default for Config {
             glass: String::new(),
             fade_all: true,
             always_on_top: true,
+            language: String::new(),
             buttons: vec![
-                btn("b1", "메모장", "📝", "#2b6cb0", "", Action::Launch { target: "notepad.exe".into(), args: String::new() }),
-                btn("b2", "계산기", "🧮", "#2f855a", "", Action::Launch { target: "calc.exe".into(), args: String::new() }),
-                btn("b3", "작업 관리자", "📊", "#c05621", "", Action::Keys { keys: "ctrl+shift+esc".into(), app: String::new() }),
-                btn("b4", "화면 캡처", "✂️", "#6b46c1", "", Action::Keys { keys: "win+shift+s".into(), app: String::new() }),
-                btn("b5", "볼륨 -", "🔉", "#4a5568", "Ctrl+Alt+Minus", Action::Keys { keys: "volumedown".into(), app: String::new() }),
-                btn("b6", "볼륨 +", "🔊", "#4a5568", "Ctrl+Alt+Equal", Action::Keys { keys: "volumeup".into(), app: String::new() }),
-                btn("b7", "음소거", "🔇", "#9b2c2c", "", Action::Keys { keys: "mute".into(), app: String::new() }),
-                btn("b8", "구글", "🌐", "#2c7a7b", "", Action::Url { url: "https://www.google.com".into(), browser: String::new() }),
+                btn("b1", l("메모장", "Notepad"), "📝", "#2b6cb0", "", Action::Launch { target: "notepad.exe".into(), args: String::new() }),
+                btn("b2", l("계산기", "Calculator"), "🧮", "#2f855a", "", Action::Launch { target: "calc.exe".into(), args: String::new() }),
+                btn("b3", l("작업 관리자", "Task Manager"), "📊", "#c05621", "", Action::Keys { keys: "ctrl+shift+esc".into(), app: String::new() }),
+                btn("b4", l("화면 캡처", "Screenshot"), "✂️", "#6b46c1", "", Action::Keys { keys: "win+shift+s".into(), app: String::new() }),
+                btn("b5", l("볼륨 -", "Volume -"), "🔉", "#4a5568", "Ctrl+Alt+Minus", Action::Keys { keys: "volumedown".into(), app: String::new() }),
+                btn("b6", l("볼륨 +", "Volume +"), "🔊", "#4a5568", "Ctrl+Alt+Equal", Action::Keys { keys: "volumeup".into(), app: String::new() }),
+                btn("b7", l("음소거", "Mute"), "🔇", "#9b2c2c", "", Action::Keys { keys: "mute".into(), app: String::new() }),
+                btn("b8", l("구글", "Google"), "🌐", "#2c7a7b", "", Action::Url { url: "https://www.google.com".into(), browser: String::new() }),
             ],
         }
     }
@@ -287,17 +292,20 @@ pub fn load(app: &AppHandle) -> (Config, Option<String>) {
         // 기본 설정으로 덮어쓰면 버튼이 사라진 것처럼 보이므로 파일은 절대 건드리지 않는다.
         Err(e) => (
             Config::default(),
-            Some(format!(
+            Some(crate::tr!(
                 "설정 파일을 읽지 못해서 임시로 기본 버튼을 보여주고 있어요 ({e}). 버튼은 지워지지 않았어요. \
-                 QuickDeck 을 종료했다가 다시 실행해 주세요. 그 전에는 편집·저장하지 않는 게 좋아요."
+                 QuickDeck 을 종료했다가 다시 실행해 주세요. 그 전에는 편집·저장하지 않는 게 좋아요.",
+                "Couldn't read the settings file, so default buttons are shown for now ({e}). Your buttons weren't deleted. \
+                 Quit QuickDeck and start it again, and avoid editing or saving until then."
             )),
         ),
         Ok(text) => match parse_full(&text) {
             Ok((cfg, 0)) => (cfg, None),
             Ok((cfg, n)) => (
                 cfg,
-                Some(format!(
-                    "비밀 텍스트 {n}개를 풀지 못해서 비워 두었어요. 다른 PC나 다른 Windows 계정에서 만든 비밀 텍스트는                      옮겨지지 않아요. 편집에서 다시 입력해 주세요."
+                Some(crate::tr!(
+                    "비밀 텍스트 {n}개를 풀지 못해서 비워 두었어요. 다른 PC나 다른 Windows 계정에서 만든 비밀 텍스트는 옮겨지지 않아요. 다시 입력해 주세요.",
+                    "{n} secret texts couldn't be unlocked and were left empty. Secret texts made on another PC or Windows account don't carry over. Please type them again."
                 )),
             ),
             Err(e) => {
@@ -307,9 +315,11 @@ pub fn load(app: &AppHandle) -> (Config, Option<String>) {
                 let _ = save(app, &cfg);
                 (
                     cfg,
-                    Some(format!(
+                    Some(crate::tr!(
                         "설정 파일이 손상돼서 기본 설정으로 시작했어요 ({e}). 원래 파일은 {} 에 남겨 두었고, \
-                         편집 → '설정 가져오기'로 backups 폴더의 이전 백업을 불러올 수 있어요.",
+                         ⚙ 설정 → '가져오기 / 백업에서 복원'으로 backups 폴더의 이전 백업을 불러올 수 있어요.",
+                        "The settings file was damaged, so QuickDeck started with defaults ({e}). The original was kept at {}; \
+                         use ⚙ Settings → 'Import / restore from backup' to load an earlier backup from the backups folder.",
                         broken.display()
                     )),
                 )
@@ -341,7 +351,7 @@ pub fn parse(text: &str) -> Result<Config, String> {
 
 /// JSON 문자열 → 설정 + 풀지 못한 비밀 텍스트 개수 (풀지 못한 것은 비워 둔다)
 pub fn parse_full(text: &str) -> Result<(Config, usize), String> {
-    let mut cfg: Config = serde_json::from_str(text).map_err(|e| format!("QuickDeck 설정 형식이 아니에요: {e}"))?;
+    let mut cfg: Config = serde_json::from_str(text).map_err(|e| crate::tr!("QuickDeck 설정 형식이 아니에요: {e}", "This isn't a QuickDeck settings file: {e}"))?;
     cfg.columns = cfg.columns.clamp(1, 12);
     cfg.opacity = cfg.opacity.clamp(20, 100);
     crate::secret::walk_actions(&mut cfg.buttons, &mut |a| {
@@ -369,8 +379,8 @@ pub fn save(app: &AppHandle, cfg: &Config) -> Result<(), String> {
         }
     }
     let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, text).map_err(|e| format!("설정 저장 실패: {e}"))?;
-    fs::rename(&tmp, &path).map_err(|e| format!("설정 저장 실패: {e}"))
+    fs::write(&tmp, text).map_err(|e| crate::tr!("설정 저장 실패: {e}", "Couldn't save settings: {e}"))?;
+    fs::rename(&tmp, &path).map_err(|e| crate::tr!("설정 저장 실패: {e}", "Couldn't save settings: {e}"))
 }
 
 /// 오래된 자동 백업 지우기 (이름에 시각이 들어 있어 이름순 = 시간순)

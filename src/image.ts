@@ -1,3 +1,4 @@
+import { L } from "./i18n";
 // 버튼 이미지 처리: 고른/붙여넣은 이미지를 적당한 크기의 PNG data URL 로 줄여서 설정에 저장한다.
 
 /** 긴 변 기준 최대 크기 (버튼 전체를 채워도 선명하고, 설정 파일이 너무 커지지 않는 정도) */
@@ -6,8 +7,8 @@ const MAX_SIDE = 192;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
 export async function imageToDataUrl(file: Blob): Promise<string> {
-  if (!file.type.startsWith("image/")) throw new Error("이미지 파일이 아니에요");
-  if (file.size > MAX_FILE_BYTES) throw new Error("이미지가 너무 커요 (20MB 이하)");
+  if (!file.type.startsWith("image/")) throw new Error(L("이미지 파일이 아니에요", "That isn't an image file"));
+  if (file.size > MAX_FILE_BYTES) throw new Error(L("이미지가 너무 커요 (20MB 이하)", "The image is too large (20 MB max)"));
 
   const img = await decode(file);
   // SVG 처럼 크기 정보가 없으면 MAX_SIDE 로 그린다
@@ -22,7 +23,7 @@ export async function imageToDataUrl(file: Blob): Promise<string> {
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("이미지를 처리하지 못했어요");
+  if (!ctx) throw new Error(L("이미지를 처리하지 못했어요", "Couldn't process the image"));
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(img.source, 0, 0, w, h);
   img.close();
@@ -51,7 +52,7 @@ async function decode(file: Blob): Promise<{ source: CanvasImageSource; width: n
       return { source: el, width: el.naturalWidth, height: el.naturalHeight, close: () => URL.revokeObjectURL(url) };
     } catch {
       URL.revokeObjectURL(url);
-      throw new Error("이미지를 읽지 못했어요");
+      throw new Error(L("이미지를 읽지 못했어요", "Couldn't read the image"));
     }
   }
 }

@@ -5,6 +5,7 @@ mod capture;
 mod config;
 mod cover;
 mod favicon;
+mod i18n;
 mod icon;
 mod media;
 mod outbox;
@@ -50,7 +51,7 @@ fn execute(app: &AppHandle, id: &str, long: bool, from_hotkey: bool) -> Result<(
         let cfg = state.config.lock().unwrap();
         config::find_button(&cfg.buttons, id).map(|(b, i)| (b.clone(), i))
     }
-    .ok_or("버튼을 찾을 수 없어요")?;
+    .ok_or(crate::i18n::l("버튼을 찾을 수 없어요", "Couldn't find the button"))?;
     let action = if long {
         match (&button.long_action, &button.action) {
             (Some(a), _) => a.clone(),
@@ -59,7 +60,7 @@ fn execute(app: &AppHandle, id: &str, long: bool, from_hotkey: bool) -> Result<(
                 remote::bump_version(app);
                 return Ok(());
             }
-            (None, _) => return Err("길게 누르기 동작이 없어요".into()),
+            (None, _) => return Err(crate::i18n::l("길게 누르기 동작이 없어요", "No long-press action").into()),
         }
     } else {
         button.action.clone()
@@ -102,8 +103,8 @@ fn register_on_startup(app: &AppHandle, cfg: &mut Config) -> Vec<String> {
             *cfg = trial;
             let _ = config::save(app, cfg);
             notices = trial_notices;
-            notices.push(format!(
-                "창 보이기/숨기기 단축키 '{old}'를 다른 프로그램이 쓰고 있어서 '{cand}'로 바꿨어요. 오른쪽 위 ⚙ 설정에서 바꿀 수 있어요."
+            notices.push(crate::tr!(
+                "창 보이기/숨기기 단축키 '{old}'를 다른 프로그램이 쓰고 있어서 '{cand}'로 바꿨어요. 오른쪽 위 ⚙ 설정에서 바꿀 수 있어요.", "Another program uses the show/hide hotkey '{old}', so it was changed to '{cand}'. You can change it in ⚙ Settings at the top right."
             ));
             return notices;
         }
@@ -175,7 +176,7 @@ fn register_hotkeys(app: &AppHandle, cfg: &Config) -> Vec<String> {
     map.clear();
     let mut warnings = Vec::new();
 
-    let entries = std::iter::once((TOGGLE_ID.to_string(), "창 보이기/숨기기".to_string(), cfg.toggle_hotkey.clone()))
+    let entries = std::iter::once((TOGGLE_ID.to_string(), crate::i18n::l("창 보이기/숨기기", "Show/hide window").to_string(), cfg.toggle_hotkey.clone()))
         .chain(
             config::all_buttons(&cfg.buttons)
                 .into_iter()
@@ -189,19 +190,19 @@ fn register_hotkeys(app: &AppHandle, cfg: &Config) -> Vec<String> {
         let shortcut: Shortcut = match hotkey.parse() {
             Ok(s) => s,
             Err(e) => {
-                warnings.push(format!("[{label}] 단축키 형식 오류 '{hotkey}': {e}"));
+                warnings.push(crate::tr!("[{label}] 단축키 형식 오류 '{hotkey}': {e}", "[{label}] Invalid hotkey '{hotkey}': {e}"));
                 continue;
             }
         };
         if map.contains_key(&shortcut.id()) {
-            warnings.push(format!("[{label}] 단축키 '{hotkey}'가 다른 버튼과 겹칩니다"));
+            warnings.push(crate::tr!("[{label}] 단축키 '{hotkey}'가 다른 버튼과 겹칩니다", "[{label}] Hotkey '{hotkey}' is already used by another button"));
             continue;
         }
         match gs.register(shortcut) {
             Ok(_) => {
                 map.insert(shortcut.id(), id);
             }
-            Err(e) => warnings.push(format!("[{label}] '{hotkey}' 등록 실패 (다른 프로그램이 사용 중일 수 있음): {e}")),
+            Err(e) => warnings.push(crate::tr!("[{label}] '{hotkey}' 등록 실패 (다른 프로그램이 사용 중일 수 있음): {e}", "[{label}] Couldn't register '{hotkey}' (another program may be using it): {e}")),
         }
     }
     warnings
@@ -241,6 +242,14 @@ fn take_startup_notices(state: State<AppState>) -> Vec<String> {
 #[tauri::command]
 fn save_config(app: AppHandle, state: State<AppState>, cfg: Config) -> Result<Vec<String>, String> {
     config::save(&app, &cfg)?;
+    let before = i18n::code();
+    i18n::set(&cfg.language);
+    if before != i18n::code() {
+        // 트레이 메뉴도 새 언어로
+        if let (Some(tray), Ok(menu)) = (app.tray_by_id("main"), tray_menu(&app)) {
+            let _ = tray.set_menu(Some(menu));
+        }
+    }
     autohide::set_enabled(cfg.auto_hide);
     apply_on_top(&app, &cfg);
     *state.config.lock().unwrap() = cfg.clone();
@@ -253,7 +262,7 @@ fn press_from_remote(app: &AppHandle, id: &str, long: bool) -> Result<(), String
     if long {
         return execute(app, id, true, false);
     }
-    let (action, _) = find_action(app, id).ok_or("버튼을 찾을 수 없어요")?;
+    let (action, _) = find_action(app, id).ok_or(crate::i18n::l("버튼을 찾을 수 없어요", "Couldn't find the button"))?;
     match &action {
         // 폴더 이동은 휴대폰 화면이 처리하고, 연결 프로그램이 있으면 PC 에서 실행/활성화
         Action::Folder { apps, launch, .. } if !launch.trim().is_empty() || !apps.is_empty() => {
@@ -313,11 +322,11 @@ fn set_window_glass(app: AppHandle, blur: bool) -> Result<(), String> {
 
 fn apply_window_glass(app: &AppHandle, blur: bool) -> Result<(), String> {
     use tauri::window::{Effect, EffectsBuilder};
-    let w = main_window(app).ok_or("창 없음")?;
+    let w = main_window(app).ok_or(crate::i18n::l("창 없음", "No window"))?;
     // 아크릴(Acrylic)은 Windows 11 에서 창이 활성일 때만 보이는데, QuickDeck 은 일부러 활성 창이 되지 않는다
     // (입력 중인 창의 포커스를 뺏지 않으려고) → 활성 여부와 상관없이 보이는 Blur 효과를 쓴다
     let effects = blur.then(|| EffectsBuilder::new().effect(Effect::Blur).build());
-    w.set_effects(effects).map_err(|e| format!("창 효과를 바꾸지 못했어요: {e}"))
+    w.set_effects(effects).map_err(|e| crate::tr!("창 효과를 바꾸지 못했어요: {e}", "Couldn't change the window effect: {e}"))
 }
 
 /// 휴대폰에서 받은 파일: 폴더·클립보드 설정
@@ -338,7 +347,7 @@ fn outbox_list() -> Vec<outbox::ItemView> {
 async fn outbox_pick(app: AppHandle) -> Result<Vec<outbox::ItemView>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         use tauri_plugin_dialog::DialogExt;
-        let picked = app.dialog().file().set_title("휴대폰으로 보낼 파일").blocking_pick_files().unwrap_or_default();
+        let picked = app.dialog().file().set_title(crate::i18n::l("휴대폰으로 보낼 파일", "Files to send to your phone")).blocking_pick_files().unwrap_or_default();
         let mut errors = Vec::new();
         for f in picked {
             match f.into_path() {
@@ -363,14 +372,14 @@ async fn outbox_pick(app: AppHandle) -> Result<Vec<outbox::ItemView>, String> {
 #[tauri::command]
 fn outbox_drop(request: tauri::ipc::Request) -> Result<outbox::ItemView, String> {
     let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
-        return Err("파일 내용을 받지 못했어요".into());
+        return Err(crate::i18n::l("파일 내용을 받지 못했어요", "Didn't receive the file contents").into());
     };
     let name = request
         .headers()
         .get("x-name")
         .and_then(|v| v.to_str().ok())
         .map(remote::percent_decode)
-        .unwrap_or_else(|| "파일".into());
+        .unwrap_or_else(|| crate::i18n::l("파일", "File").into());
     outbox::add_bytes(&name, data)
 }
 
@@ -379,7 +388,7 @@ fn outbox_drop(request: tauri::ipc::Request) -> Result<outbox::ItemView, String>
 fn outbox_text(text: Option<String>) -> Result<outbox::ItemView, String> {
     let text = match text {
         Some(t) => t,
-        None => arboard::Clipboard::new().and_then(|mut c| c.get_text()).map_err(|_| "클립보드에 글이 없어요. 먼저 글을 복사(Ctrl+C)해 주세요".to_string())?,
+        None => arboard::Clipboard::new().and_then(|mut c| c.get_text()).map_err(|_| crate::i18n::l("클립보드에 글이 없어요. 먼저 글을 복사(Ctrl+C)해 주세요", "There's no text on the clipboard. Copy some text first (Ctrl+C)").to_string())?,
     };
     outbox::add_text(&text)
 }
@@ -399,7 +408,7 @@ async fn pick_receive_dir(app: AppHandle) -> Result<remote::RemoteStatus, String
     tauri::async_runtime::spawn_blocking(move || {
         use tauri_plugin_dialog::DialogExt;
         let start = remote::receive_dir_now(&app).ok();
-        let mut dlg = app.dialog().file().set_title("휴대폰에서 받은 파일을 둘 폴더");
+        let mut dlg = app.dialog().file().set_title(crate::i18n::l("휴대폰에서 받은 파일을 둘 폴더", "Folder for files from your phone"));
         if let Some(d) = start {
             dlg = dlg.set_directory(d);
         }
@@ -485,7 +494,7 @@ async fn get_app_icon(target: String) -> Result<String, String> {
         let path = if std::path::Path::new(t).is_file() {
             t.to_string()
         } else {
-            apppath::resolve(t).ok_or_else(|| format!("'{t}' 파일을 찾지 못했어요"))?
+            apppath::resolve(t).ok_or_else(|| crate::tr!("'{t}' 파일을 찾지 못했어요", "Couldn't find '{t}'"))?
         };
         icon::file_icon_png(&path, 128).map(|png| icon::to_data_url(&png))
     })
@@ -520,15 +529,15 @@ async fn export_config(app: AppHandle, cfg: Config) -> Result<Option<String>, St
         let Some(file) = app
             .dialog()
             .file()
-            .add_filter("QuickDeck 설정", &["json"])
-            .set_file_name("QuickDeck 설정.json")
+            .add_filter(crate::i18n::l("QuickDeck 설정", "QuickDeck settings"), &["json"])
+            .set_file_name(crate::i18n::l("QuickDeck 설정.json", "QuickDeck settings.json"))
             .blocking_save_file()
         else {
             return Ok(None);
         };
         let path = file.into_path().map_err(|e| e.to_string())?;
         let text = config::to_file_text(&cfg)?;
-        std::fs::write(&path, text).map_err(|e| format!("내보내기 실패: {e}"))?;
+        std::fs::write(&path, text).map_err(|e| crate::tr!("내보내기 실패: {e}", "Export failed: {e}"))?;
         Ok(Some(path.display().to_string()))
     })
     .await
@@ -540,7 +549,7 @@ async fn export_config(app: AppHandle, cfg: Config) -> Result<Option<String>, St
 async fn import_config(app: AppHandle) -> Result<Option<Config>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         use tauri_plugin_dialog::DialogExt;
-        let mut dialog = app.dialog().file().add_filter("QuickDeck 설정", &["json"]);
+        let mut dialog = app.dialog().file().add_filter(crate::i18n::l("QuickDeck 설정", "QuickDeck settings"), &["json"]);
         if let Ok(dir) = config::backup_dir(&app) {
             dialog = dialog.set_directory(dir);
         }
@@ -548,7 +557,7 @@ async fn import_config(app: AppHandle) -> Result<Option<Config>, String> {
             return Ok(None);
         };
         let path = file.into_path().map_err(|e| e.to_string())?;
-        let text = std::fs::read_to_string(&path).map_err(|e| format!("파일을 읽지 못했어요: {e}"))?;
+        let text = std::fs::read_to_string(&path).map_err(|e| crate::tr!("파일을 읽지 못했어요: {e}", "Couldn't read the file: {e}"))?;
         config::parse(&text).map(Some)
     })
     .await
@@ -572,7 +581,7 @@ fn hide_window(app: AppHandle) {
 /// 편집 모드: 글자 입력이 가능하도록 포커스 허용 + 창 확대. 해제 시 원복.
 #[tauri::command]
 fn set_edit_mode(app: AppHandle, state: State<AppState>, on: bool) -> Result<(), String> {
-    let w = main_window(&app).ok_or("창 없음")?;
+    let w = main_window(&app).ok_or(crate::i18n::l("창 없음", "No window"))?;
     let scale = w.scale_factor().map_err(|e| e.to_string())?;
     autohide::set_paused(on);
     if on {
@@ -601,21 +610,25 @@ fn set_edit_mode(app: AppHandle, state: State<AppState>, on: bool) -> Result<(),
 
 // ---------------- 트레이 ----------------
 
-fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    use i18n::l;
     let autostart_on = app.autolaunch().is_enabled().unwrap_or(false);
-    let toggle = MenuItem::with_id(app, "toggle", "보이기 / 숨기기", true, None::<&str>)?;
-    let edit = MenuItem::with_id(app, "edit", "버튼 편집", true, None::<&str>)?;
-    let settings = MenuItem::with_id(app, "settings", "설정", true, None::<&str>)?;
-    let auto = CheckMenuItem::with_id(app, "autostart", "Windows 시작 시 자동 실행", true, autostart_on, None::<&str>)?;
-    let update = MenuItem::with_id(app, "update", "업데이트 확인", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "종료", true, None::<&str>)?;
+    let toggle = MenuItem::with_id(app, "toggle", l("보이기 / 숨기기", "Show / Hide"), true, None::<&str>)?;
+    let edit = MenuItem::with_id(app, "edit", l("버튼 편집", "Edit buttons"), true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", l("설정", "Settings"), true, None::<&str>)?;
+    let auto = CheckMenuItem::with_id(app, "autostart", l("Windows 시작 시 자동 실행", "Start with Windows"), true, autostart_on, None::<&str>)?;
+    let update = MenuItem::with_id(app, "update", l("업데이트 확인", "Check for updates"), true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", l("종료", "Quit"), true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
     // 맨 아래: 지금 버전과 만든 사람 (누를 수 없는 안내 줄)
     let version = app.package_info().version.to_string();
-    let about = MenuItem::with_id(app, "about", format!("QuickDeck v{version} · 제작 Lee EunDeok"), false, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&toggle, &edit, &settings, &sep, &auto, &update, &quit, &sep2, &about])?;
+    let about = MenuItem::with_id(app, "about", format!("QuickDeck v{version} · {} Lee EunDeok", l("제작", "by")), false, None::<&str>)?;
+    Menu::with_items(app, &[&toggle, &edit, &settings, &sep, &auto, &update, &quit, &sep2, &about])
+}
 
+fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+    let menu = tray_menu(app)?;
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().cloned().expect("앱 아이콘 없음"))
         .tooltip(format!("QuickDeck v{}", app.package_info().version))
@@ -718,7 +731,9 @@ pub fn run() {
         .manage(remote::RemoteState::default())
         .setup(|app| {
             let handle = app.handle().clone();
+            i18n::set(""); // 처음 만드는 기본 버튼 이름도 Windows 언어로
             let (mut cfg, load_notice) = config::load(&handle);
+            i18n::set(&cfg.language);
 
             if let Some(w) = main_window(&handle) {
                 if let Ok(hwnd) = w.hwnd() {

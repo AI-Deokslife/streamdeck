@@ -545,7 +545,7 @@
 <main id="grid" class="pane on"><div class="msg">PC 에 연결하는 중…</div></main>
 
 <section id="pad" class="pane">
-  <div class="touch" id="touch"><span class="touch-hint">한 손가락으로 문지르면 마우스 이동<br />톡 = 클릭 · 두 손가락 톡 = 오른쪽 클릭<br />두 손가락으로 위아래 = 스크롤<br /><b>톡 하고 바로 다시 대고 끌기</b> = 끌어 놓기</span></div>
+  <div class="touch" id="touch"><span class="touch-hint" data-en="One finger: move the mouse<br />Tap = click · two-finger tap = right click<br />Two fingers up/down = scroll<br /><b>Tap, then touch and drag</b> = drag and drop">한 손가락으로 문지르면 마우스 이동<br />톡 = 클릭 · 두 손가락 톡 = 오른쪽 클릭<br />두 손가락으로 위아래 = 스크롤<br /><b>톡 하고 바로 다시 대고 끌기</b> = 끌어 놓기</span></div>
   <div class="mbtns three">
     <button data-click="left">왼쪽 클릭</button>
     <button id="dragLock" title="누르면 마우스 왼쪽 버튼을 누른 채로 있어요. 다 옮긴 뒤 한 번 더 누르면 놓아요">✊ 잡고 끌기</button>
@@ -577,7 +577,7 @@
     <button id="prCover">⬛ 프로젝터 가리기</button>
     <button data-key="esc">발표 끝내기 (Esc)</button>
   </div>
-  <p class="hintline">PC 에서 파워포인트·한쇼·PDF 를 띄워 두고 누르세요. <b>프로젝터 가리기</b>는 QuickDeck 이 없는 모니터를 까맣게 가려요(모니터가 하나면 그 화면을).</p>
+  <p class="hintline" data-en="Open a PowerPoint or PDF slideshow on the PC, then press. <b>Blank projector</b> blacks out the monitors without QuickDeck (or the only screen).">PC 에서 파워포인트·한쇼·PDF 를 띄워 두고 누르세요. <b>프로젝터 가리기</b>는 QuickDeck 이 없는 모니터를 까맣게 가려요(모니터가 하나면 그 화면을).</p>
 </section>
 
 <section id="music" class="pane">
@@ -611,7 +611,7 @@
   </div>
   <div class="sendhead" id="sendHead" hidden><span>보낸 파일 <b id="sendCount">0</b></span><button id="sendClear">목록 지우기</button></div>
   <ul class="sendlist" id="sendList"></ul>
-  <p class="hintline">보낸 파일은 PC 의 <b>다운로드\QuickDeck</b> 폴더(바꿀 수 있어요)에 저장되고, 사진은 PC 클립보드에도 들어가서 바로 붙여 넣을 수 있어요.</p>
+  <p class="hintline" data-en="Files you send are saved in the PC's <b>Downloads\QuickDeck</b> folder (you can change it), and photos also go to the PC clipboard so you can paste them right away.">보낸 파일은 PC 의 <b>다운로드\QuickDeck</b> 폴더(바꿀 수 있어요)에 저장되고, 사진은 PC 클립보드에도 들어가서 바로 붙여 넣을 수 있어요.</p>
 </section>
 
 <nav class="tabbar">
@@ -654,7 +654,7 @@
   <div class="grab"></div>
   <h2>📥 PC에서 보낸 것</h2>
   <ul class="sendlist inlist" id="inList"></ul>
-  <p class="hintline">PC 의 QuickDeck 창에 파일을 끌어다 놓거나, 설정 → 휴대폰 리모컨의 <b>휴대폰으로 보내기</b>로 보내요. 10분이 지나면 목록에서 사라져요.</p>
+  <p class="hintline" data-en="Drop files on the QuickDeck window on the PC, or use <b>Send to your phone</b> under Settings → Phone remote. Items disappear after 10 minutes.">PC 의 QuickDeck 창에 파일을 끌어다 놓거나, 설정 → 휴대폰 리모컨의 <b>휴대폰으로 보내기</b>로 보내요. 10분이 지나면 목록에서 사라져요.</p>
 </div>
 <div class="toast" id="toast"></div>
 <div class="sendbox" id="sendBox">
@@ -677,6 +677,57 @@
 <script src="/nacl.js"></script>
 <script>
 (() => {
+
+  // ---------- 화면 언어 (PC 설정을 따른다. 연결 전에는 지난번 언어, 처음이면 휴대폰 언어) ----------
+  let LANG = (() => {
+    try { const v = localStorage.getItem("qd.lang"); if (v === "ko" || v === "en") return v; } catch {}
+    return (navigator.language || "ko").toLowerCase().startsWith("ko") ? "ko" : "en";
+  })();
+  const L = (ko, en) => (LANG === "en" ? en : ko);
+  const STATIC_EN = {"데스크테리어": "Desk view", "밤 모드": "Night mode", "데스크테리어 설정": "Desk view settings", "날씨 불러오는 중": "Loading weather", "🌡 체감": "🌡 Feels", "뒤로": "Back", "PC에서 보낸 파일": "Files from your PC", "PC 연결 상태": "PC connection", "전체 화면": "Full screen", "전체 화면 (주소창 숨기기)": "Full screen (hide the address bar)", "설정": "Settings", "[제작자 : 이은덕]": "[Made by Lee EunDeok]", "PC 에 연결하는 중…": "Connecting to the PC…", "왼쪽 클릭": "Left click", "누르면 마우스 왼쪽 버튼을 누른 채로 있어요. 다 옮긴 뒤 한 번 더 누르면 놓아요": "Holds the left mouse button down. Tap again after moving to release", "✊ 잡고 끌기": "✊ Grab & drag", "오른쪽 클릭": "Right click", "속도": "Speed", "여기에 쓴 글이 PC 에서 지금 열린 창에 입력돼요. 한글도 돼요.": "What you write here is typed into the open window on the PC. Any language works.", "PC로 보내기": "Send to PC", "복사": "Copy", "붙여넣기": "Paste", "되돌리기": "Undo", "전체 선택": "Select all", "PC 에서 글을 넣을 칸을 먼저 클릭해 두세요.": "First click the box on the PC where the text should go.", "시작": "Start", "시간 처음으로": "Reset time", "이전 슬라이드": "Previous slide", "이전": "Prev", "다음 슬라이드": "Next slide", "다음": "Next", "처음부터 시작 (F5)": "From the start (F5)", "지금 장부터 (Shift+F5)": "From this slide (Shift+F5)", "⬛ 프로젝터 가리기": "⬛ Blank projector", "발표 끝내기 (Esc)": "End show (Esc)", "재생 중인 음악이 없어요": "Nothing is playing", "유튜브·멜론·스포티파이 등에서 음악을 틀어 보세요": "Play music on YouTube, Spotify and the like", "이전 곡": "Previous track", "재생/일시정지": "Play/Pause", "다음 곡": "Next track", "음소거": "Mute", "사진 찍어 보내기": "Take a photo", "찍자마자 PC 로 가요": "Goes to the PC right away", "사진·파일 고르기": "Choose photos or files", "문서 스캔": "Document scan", "찍은 서류를 반듯하게 펴서 보내요": "Straightens photographed papers before sending", "닫기": "Close", "닫기 (PC 클립보드는 그대로)": "Close (the PC clipboard stays)", "◀ 이전": "◀ Prev", "한 장씩 ▶": "One by one ▶", "모두": "All", "보낸 파일": "Sent files", "목록 지우기": "Clear list", "버튼": "Buttons", "트랙패드": "Trackpad", "키보드": "Keyboard", "발표": "Present", "음악": "Music", "보내기": "Send", "리모컨 설정": "Remote settings", "PC 따라 자동 전환": "Follow the PC", "PC 에서 한글을 쓰면 여기도 한글 폴더로": "When a program on the PC has a linked folder, this opens it too", "버튼 크기": "Button size", "이 휴대폰에서만 적용돼요. 크게 할수록 한 줄에 들어가는 버튼이 줄어요": "Only on this phone. Bigger means fewer buttons per row", "작게": "Small", "보통": "Medium", "크게": "Large", "아주 크게": "Extra large", "전체 화면으로 보기": "Full screen", "주소창 없이 꽉 차게 봐요. 켜 두면 다음에 열 때 화면을 한 번 누르면 전체 화면이 돼요": "Fill the screen without the address bar. When on, tap the screen once next time to go full screen", "옆으로 넘기기": "Swipe pages", "버튼이 한 화면에 다 안 들어가면 페이지로 나눠서 옆으로 넘겨요. 끄면 아래로 내려 봐요": "When buttons don't fit, split them into pages you swipe sideways. Off: scroll down", "화면 켜두기": "Keep screen on", "리모컨을 보는 동안 화면이 꺼지지 않게": "Keeps the screen on while you use the remote", "데스크테리어 모드": "Desk view mode", "휴대폰을 가로로 두면 왼쪽에 시계·날씨·PC 상태를 보여 줘요": "In landscape, shows the clock, weather and PC status on the left", "왼쪽 패널 크기": "Left panel size", "밤 모드 어둡게": "Night dimming", "🌙 버튼으로 바로 켜고 끌 수 있어요": "Toggle it quickly with the 🌙 button", "날씨 지역": "Weather location", "동 이름으로 찾거나 시·도 → 시·군·구 → 읍·면·동 차례로 골라요 (국토교통부 법정동 목록). 날씨는 Open-Meteo(무료)에서 받아요": "Search by neighborhood, or pick province → city/county → town (Korean regions). Weather comes from Open-Meteo (free)", "동 이름으로 찾기 (예: 보라동, 영통, 해운대)": "Search a neighborhood (Korean name, e.g. 보라동)", "시·도": "Province", "시·군·구": "City/county", "읍·면·동": "Town", "패널에 보일 이름 (예: 용인 보라동) · 비우면 지역 이름": "Name shown on the panel · empty = region name", "사진·GIF": "Photo/GIF", "날씨 칸 왼쪽에 보여 줘요. 이 휴대폰에만 저장돼요": "Shown left of the weather. Saved only on this phone", "사진 고르기": "Choose photo", "지우기": "Remove", "이 기기의 시작 화면": "This device's start screen", "처음 화면": "Home", "지금 보는 폴더를 시작 화면으로": "Make this folder the start screen", "📥 PC에서 보낸 것": "📥 From your PC", "PC로 보내는 중…": "Sending to PC…", "다시 보내기": "Send again", "파란 점 4개를 서류의 네 모서리에 맞춰 주세요": "Move the 4 blue dots to the paper's corners", "점을 끌어서 옮겨요": "Drag the dots", "컬러": "Color", "선명한 흑백": "Crisp B&W", "취소": "Cancel", "원본 그대로": "Original", "펴서 보내기": "Straighten & send", "QuickDeck 리모컨": "QuickDeck Remote"};
+  const origText = new WeakMap(); // 텍스트 노드 → 원래 한국어
+  function applyStatic() {
+    document.documentElement.lang = LANG;
+    document.title = L("QuickDeck 리모컨", "QuickDeck Remote");
+    // <b> 가 섞인 문단은 통째로
+    document.querySelectorAll("[data-en]").forEach((el) => {
+      if (el.dataset.ko === undefined) el.dataset.ko = el.innerHTML;
+      el.innerHTML = LANG === "en" ? el.dataset.en : el.dataset.ko;
+    });
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.parentElement && !n.parentElement.closest("script,style,[data-en]") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+    });
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      let ko = origText.get(n);
+      if (ko === undefined) {
+        if (!STATIC_EN[n.nodeValue.trim()]) continue;
+        ko = n.nodeValue;
+        origText.set(n, ko);
+      }
+      const key = ko.trim();
+      n.nodeValue = LANG === "en" && STATIC_EN[key] ? ko.replace(key, STATIC_EN[key]) : ko;
+    }
+    for (const attr of ["placeholder", "title", "aria-label"]) {
+      document.querySelectorAll(`[${attr}]`).forEach((el) => {
+        const store = "ko" + attr.replace(/-/g, "");
+        if (el.dataset[store] === undefined) {
+          if (!STATIC_EN[el.getAttribute(attr)]) return;
+          el.dataset[store] = el.getAttribute(attr);
+        }
+        const ko = el.dataset[store];
+        el.setAttribute(attr, LANG === "en" ? STATIC_EN[ko] || ko : ko);
+      });
+    }
+  }
+  applyStatic();
+  /** PC 의 언어 설정이 바뀌었으면 화면 전체를 다시 */
+  function setLang(lang) {
+    if ((lang !== "ko" && lang !== "en") || lang === LANG) return false;
+    LANG = lang;
+    try { localStorage.setItem("qd.lang", lang); } catch {}
+    applyStatic();
+    return true;
+  }
   const params = new URLSearchParams(location.search);
   // ---------- 열쇠와 암호화 ----------
   // 열쇠는 QR 주소의 # 뒤(#k=...)에만 있어서 네트워크로 나가지 않는다. 휴대폰에 저장해 두고(홈 화면 앱용),
@@ -710,7 +761,7 @@
   function unseal(text) {
     const d = unb64(text);
     const m = nacl.secretbox.open(d.subarray(24), d.subarray(0, 24), KEY);
-    if (!m) throw new Error("응답을 풀지 못했어요");
+    if (!m) throw new Error(L("응답을 풀지 못했어요", "Couldn't decode the reply"));
     return JSON.parse(td.decode(m));
   }
   /** 암호화해서 PC 에 묻고, 암호화된 답을 풀어 { status, j } 로 돌려준다 */
@@ -720,7 +771,7 @@
     if (r.status !== 200) {
       let j = {};
       try { j = JSON.parse(text); } catch {}
-      return { status: r.status, j: { ok: false, error: j.error || "PC 와 연결할 수 없어요" } };
+      return { status: r.status, j: { ok: false, error: j.error || L("PC 와 연결할 수 없어요", "Can't reach the PC") } };
     }
     const v = unseal(text);
     return { status: v.s, j: v.j };
@@ -864,9 +915,9 @@
     title.dataset.deck = names.length ? names[names.length - 1] : "QuickDeck";
     if (grid.classList.contains("on")) title.textContent = title.dataset.deck;
     back.classList.toggle("show", path.length > 0);
-    backText.textContent = names.length > 1 ? names[names.length - 2] : "홈";
+    backText.textContent = names.length > 1 ? names[names.length - 2] : L("홈", "Home");
     if (!list.length) {
-      grid.innerHTML = '<div class="empty">이 화면에는 버튼이 없어요.<br>PC 의 QuickDeck 에서 버튼을 추가해 보세요.</div>';
+      grid.innerHTML = '<div class="empty">' + L("이 화면에는 버튼이 없어요.<br>PC 의 QuickDeck 에서 버튼을 추가해 보세요.", "No buttons here yet.<br>Add buttons in QuickDeck on the PC.") + "</div>";
       return;
     }
     const tiles = list.map((b) =>
@@ -958,7 +1009,7 @@
       let lines = [], prog = null, done = false;
       if (kind === "clock") {
         lines = [`${pad2(now.getHours())}:${pad2(now.getMinutes())}`];
-        el.querySelector(".label").textContent = `${now.getMonth() + 1}월 ${now.getDate()}일 (${"일월화수목금토"[now.getDay()]})`;
+        el.querySelector(".label").textContent = L(`${now.getMonth() + 1}월 ${now.getDate()}일 (${"일월화수목금토"[now.getDay()]})`, now.toLocaleDateString("en-US", { month: "short", day: "numeric", weekday: "short" }));
       } else if (kind === "sysinfo") {
         const w = widgetState || { cpu: 0, memory: 0 };
         lines = [`CPU ${w.cpu}%`, `RAM ${w.memory}%`];
@@ -968,7 +1019,7 @@
         const t = widgetState && widgetState.timers[el.dataset.id];
         const left = t ? t.remainingMs : total;
         done = !!(t && t.done);
-        lines = [done ? "끝!" : fmtLeft(left)];
+        lines = [done ? L("끝!", "Done!") : fmtLeft(left)];
         prog = total ? left / total : 0;
       }
       wl.className = "wl n" + lines.length;
@@ -988,7 +1039,7 @@
         for (const [id, t] of Object.entries(widgetState.timers || {})) {
           if (t.done && !doneSeen[id]) {
             if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]);
-            toast("⏰ 타이머가 끝났어요!", 4000);
+            toast(L("⏰ 타이머가 끝났어요!", "⏰ The timer is done!"), 4000);
           }
           doneSeen[id] = t.done;
         }
@@ -1015,10 +1066,10 @@
       const { j } = await xcall("POST", `/api/press?id=${encodeURIComponent(id)}${long ? "&long=1" : ""}`);
       if (kind === "folder") { if (!j.ok) toast(j.error); return; }
       flash(id, j.ok);
-      if (!j.ok) toast(j.error || "실행하지 못했어요", 3500);
+      if (!j.ok) toast(j.error || L("실행하지 못했어요", "Couldn't run it"), 3500);
     } catch {
       setOnline(false);
-      toast("PC 에 연결할 수 없어요. 같은 와이파이인지 확인해 주세요", 3500);
+      toast(L("PC 에 연결할 수 없어요. 같은 와이파이인지 확인해 주세요", "Can't reach the PC. Check that you're on the same Wi-Fi"), 3500);
     }
   }
 
@@ -1056,7 +1107,7 @@
     inBtn.hidden = inItems.length === 0;
     const ids = inItems.map((it) => it.id);
     if (inKnown && fresh.some((it) => !inKnown.includes(it.id))) {
-      toast("📥 PC 에서 " + (fresh[0].kind === "text" ? "글" : "파일") + "이 왔어요 — 위쪽 📥 를 누르세요", 3500);
+      toast(L("📥 PC 에서 " + (fresh[0].kind === "text" ? "글" : "파일") + "이 왔어요 — 위쪽 📥 를 누르세요", "📥 Your PC sent " + (fresh[0].kind === "text" ? "text" : "a file") + " — tap 📥 at the top"), 3500);
       inBtn.classList.remove("new"); void inBtn.offsetWidth; inBtn.classList.add("new");
     }
     inKnown = ids;
@@ -1066,25 +1117,25 @@
   function paintInbox() {
     const got = gotIds();
     inList.innerHTML = "";
-    if (!inItems.length) { inList.innerHTML = '<li><span class="n">받을 것이 없어요</span></li>'; return; }
+    if (!inItems.length) { inList.innerHTML = '<li><span class="n">' + L("받을 것이 없어요", "Nothing to receive") + "</span></li>"; return; }
     for (const it of inItems) {
       const li = document.createElement("li");
       li.className = (it.kind === "text" ? "text " : "") + (got.includes(it.id) ? "got" : "");
       const mins = Math.max(1, Math.ceil(it.left / 60));
       if (it.kind === "text") {
         const isUrl = /^https?:\/\/\S+$/.test(it.text.trim());
-        li.innerHTML = `<span class="fi">📝</span><span class="n">${esc(it.name)}<span class="meta">글 · ${mins}분 뒤 사라져요</span></span>` +
-          (isUrl ? `<button class="go ghost" data-open>열기</button>` : "") + `<button class="go" data-copy>복사</button><div class="tx"></div>`;
+        li.innerHTML = `<span class="fi">📝</span><span class="n">${esc(it.name)}<span class="meta">${L(`글 · ${mins}분 뒤 사라져요`, `Text · disappears in ${mins} min`)}</span></span>` +
+          (isUrl ? `<button class="go ghost" data-open>${L("열기", "Open")}</button>` : "") + `<button class="go" data-copy>${L("복사", "Copy")}</button><div class="tx"></div>`;
         li.querySelector(".tx").textContent = it.text;
         li.querySelector("[data-copy]").addEventListener("click", () => {
-          if (copyText(it.text)) { markGot(it.id); li.classList.add("got"); toast("복사했어요 — 붙여 넣기 하세요"); refreshBadge(); }
-          else toast("복사하지 못했어요. 글을 길게 눌러 복사해 주세요");
+          if (copyText(it.text)) { markGot(it.id); li.classList.add("got"); toast(L("복사했어요 — 붙여 넣기 하세요", "Copied — paste it where you need it")); refreshBadge(); }
+          else toast(L("복사하지 못했어요. 글을 길게 눌러 복사해 주세요", "Couldn't copy. Press and hold the text to copy it"));
         });
         const op = li.querySelector("[data-open]");
         if (op) op.addEventListener("click", () => { markGot(it.id); refreshBadge(); window.open(it.text.trim(), "_blank"); });
       } else {
-        li.innerHTML = `<span class="fi">${iconOf(it.name)}</span><span class="n">${esc(it.name)}<span class="meta">${fmtSize(it.size)} · ${mins}분 뒤 사라져요</span></span>` +
-          `<button class="go">${got.includes(it.id) ? "다시 받기" : "받기"}</button><span class="bar"><b></b></span>`;
+        li.innerHTML = `<span class="fi">${iconOf(it.name)}</span><span class="n">${esc(it.name)}<span class="meta">${fmtSize(it.size)} · ${L(`${mins}분 뒤 사라져요`, `disappears in ${mins} min`)}</span></span>` +
+          `<button class="go">${got.includes(it.id) ? L("다시 받기", "Download again") : "받기"}</button><span class="bar"><b></b></span>`;
         li.querySelector(".go").addEventListener("click", (e) => download(it, li, e.currentTarget));
       }
       inList.appendChild(li);
@@ -1118,7 +1169,7 @@
       const r = await fetch("/api/xd", { method: "POST", body: seal({ id: it.id, ts: nowSec() }).text, cache: "no-store" });
       if (r.status !== 200 || !(r.headers.get("Content-Type") || "").includes("octet-stream")) {
         const text = await r.text();
-        let msg = "받지 못했어요";
+        let msg = L("받지 못했어요", "Couldn't download it");
         try { msg = r.status === 403 ? JSON.parse(text).error : unseal(text).j.error; } catch {}
         throw new Error(msg);
       }
@@ -1130,7 +1181,7 @@
         if (!head) { if (buf.length < 24) return false; head = buf.slice(0, 24); buf = buf.subarray(24); }
         if (buf.length < 4) return false;
         const len = new DataView(buf.buffer, buf.byteOffset, 4).getUint32(0);
-        if (len < 16 || len > 1024 * 1024 + 16) throw new Error("받은 내용이 이상해요");
+        if (len < 16 || len > 1024 * 1024 + 16) throw new Error(L("받은 내용이 이상해요", "The received data is invalid"));
         if (buf.length < 4 + len) return false;
         const nonce = new Uint8Array(24);
         nonce.set(head.subarray(0, 16));
@@ -1138,7 +1189,7 @@
         dv.setUint32(16, Math.floor(index / 4294967296));
         dv.setUint32(20, index >>> 0);
         const plain = nacl.secretbox.open(buf.subarray(4, 4 + len), nonce, KEY);
-        if (!plain) throw new Error("받은 내용이 바뀌었어요. 다시 받아 주세요");
+        if (!plain) throw new Error(L("받은 내용이 바뀌었어요. 다시 받아 주세요", "The data was altered. Please download again"));
         parts.push(plain);
         index++;
         buf = buf.subarray(4 + len);
@@ -1155,7 +1206,7 @@
         if (total) { const pct = Math.round((recv / total) * 100); bar.style.width = pct + "%"; btn.textContent = pct + "%"; }
       }
       const size = parts.reduce((a, p) => a + p.length, 0);
-      if (size !== it.size || buf.length) throw new Error("다 받지 못했어요. 다시 받아 주세요");
+      if (size !== it.size || buf.length) throw new Error(L("다 받지 못했어요. 다시 받아 주세요", "The download was incomplete. Please try again"));
       const blob = new Blob(parts, { type: MIME[extOf(it.name)] || "application/octet-stream" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -1173,14 +1224,14 @@
         img.src = url;
         img.alt = it.name;
         li.appendChild(img);
-        toast("받았어요 — 사진첩에 넣으려면 사진을 길게 눌러 저장하세요", 4000);
+        toast(L("받았어요 — 사진첩에 넣으려면 사진을 길게 눌러 저장하세요", "Downloaded — press and hold the photo to save it to your gallery"), 4000);
       } else {
         setTimeout(() => URL.revokeObjectURL(url), 60000);
-        toast("받았어요 — 휴대폰의 다운로드(파일) 폴더를 보세요", 3500);
+        toast(L("받았어요 — 휴대폰의 다운로드(파일) 폴더를 보세요", "Downloaded — check your phone's Downloads (Files) folder"), 3500);
       }
-      btn.textContent = "다시 받기";
+      btn.textContent = L("다시 받기", "Download again");
     } catch (e) {
-      toast(e.message || "받지 못했어요", 3500);
+      toast(e.message || L("받지 못했어요", "Couldn't download it"), 3500);
       btn.textContent = label;
     } finally {
       btn.disabled = false;
@@ -1217,6 +1268,7 @@
       follow(j.activeFolder ?? null);
       if (j.out !== undefined && j.out !== outRev) { outRev = j.out; loadInbox(); }
       if (j.cover !== undefined) paintCover(j.cover);
+      if (j.lang && setLang(j.lang)) relabel();
     } catch {
       setOnline(false);
     }
@@ -1229,7 +1281,7 @@
     set: (k, v) => { try { localStorage.setItem("qd." + k, JSON.stringify(v)); } catch {} },
   };
   const api = (q, body) => xcall("POST", `/api/control?${q}`, body ?? "", true)
-    .then(({ j }) => { if (!j.ok) toast(j.error || "실행하지 못했어요"); return j; })
+    .then(({ j }) => { if (!j.ok) toast(j.error || L("실행하지 못했어요", "Couldn't run it")); return j; })
     .catch(() => { setOnline(false); });
 
   // --- 탭 ---
@@ -1242,24 +1294,25 @@
   const $ = (id) => document.getElementById(id);
   const deskWanted = () => store.get("desk", false);
   const isDesk = () => document.body.classList.contains("desk");
-  const DAYS = ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"];
+  const DAYS_KO = ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"];
+  const DAYS_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   function tickClock() {
     if (!isDesk()) return;
     const d = new Date(), p = (n) => String(n).padStart(2, "0");
     $("dkHM").textContent = `${p(d.getHours())}:${p(d.getMinutes())}`;
     $("dkSec").textContent = p(d.getSeconds());
     $("dkDate").textContent = `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())}`;
-    $("dkDay").textContent = DAYS[d.getDay()];
+    $("dkDay").textContent = L(DAYS_KO, DAYS_EN)[d.getDay()];
   }
   setInterval(tickClock, 1000);
 
   // --- 날씨 (Open-Meteo: 가입·열쇠 없이 쓰는 무료 날씨) ---
   const WX = {
-    0: ["☀️", "맑음"], 1: ["🌤", "대체로 맑음"], 2: ["⛅", "구름 조금"], 3: ["☁️", "흐림"], 45: ["🌫", "안개"], 48: ["🌫", "안개"],
-    51: ["🌦", "약한 이슬비"], 53: ["🌦", "이슬비"], 55: ["🌧", "이슬비"], 56: ["🌧", "어는 이슬비"], 57: ["🌧", "어는 이슬비"],
-    61: ["🌧", "약한 비"], 63: ["🌧", "비"], 65: ["🌧", "강한 비"], 66: ["🌧", "어는 비"], 67: ["🌧", "어는 비"],
-    71: ["🌨", "약한 눈"], 73: ["🌨", "눈"], 75: ["❄️", "많은 눈"], 77: ["🌨", "싸락눈"], 80: ["🌦", "소나기"], 81: ["🌧", "소나기"],
-    82: ["⛈", "강한 소나기"], 85: ["🌨", "눈 소나기"], 86: ["🌨", "눈 소나기"], 95: ["⛈", "뇌우"], 96: ["⛈", "우박 뇌우"], 99: ["⛈", "우박 뇌우"],
+    0: ["☀️", "맑음", "Clear"], 1: ["🌤", "대체로 맑음", "Mostly clear"], 2: ["⛅", "구름 조금", "Partly cloudy"], 3: ["☁️", "흐림", "Cloudy"], 45: ["🌫", "안개", "Fog"], 48: ["🌫", "안개", "Fog"],
+    51: ["🌦", "약한 이슬비", "Light drizzle"], 53: ["🌦", "이슬비", "Drizzle"], 55: ["🌧", "이슬비", "Drizzle"], 56: ["🌧", "어는 이슬비", "Freezing drizzle"], 57: ["🌧", "어는 이슬비", "Freezing drizzle"],
+    61: ["🌧", "약한 비", "Light rain"], 63: ["🌧", "비", "Rain"], 65: ["🌧", "강한 비", "Heavy rain"], 66: ["🌧", "어는 비", "Freezing rain"], 67: ["🌧", "어는 비", "Freezing rain"],
+    71: ["🌨", "약한 눈", "Light snow"], 73: ["🌨", "눈", "Snow"], 75: ["❄️", "많은 눈", "Heavy snow"], 77: ["🌨", "싸락눈", "Snow grains"], 80: ["🌦", "소나기", "Showers"], 81: ["🌧", "소나기", "Showers"],
+    82: ["⛈", "강한 소나기", "Heavy showers"], 85: ["🌨", "눈 소나기", "Snow showers"], 86: ["🌨", "눈 소나기", "Snow showers"], 95: ["⛈", "뇌우", "Thunderstorm"], 96: ["⛈", "우박 뇌우", "Thunderstorm with hail"], 99: ["⛈", "우박 뇌우", "Thunderstorm with hail"],
   };
   const place = () => store.get("deskPlace", { name: "서울", lat: 37.5665, lon: 126.978 });
   // 패널에는 직접 정한 이름(예: "용인 보라동")이 있으면 그것을, 없으면 고른 지역 이름을
@@ -1269,7 +1322,8 @@
     $("optPlaceName").textContent = placeLabel();
     if (!w) return;
     const c = w.current || {}, dly = w.daily || {};
-    const [ico, sky] = WX[c.weather_code] || ["🌡", ""];
+    const [ico, skyKo, skyEn] = WX[c.weather_code] || ["🌡", "", ""];
+    const sky = L(skyKo, skyEn);
     $("dkIco").textContent = c.is_day === 0 && c.weather_code <= 1 ? "🌙" : ico;
     $("dkTemp").textContent = `${Math.round(c.temperature_2m)}°`;
     $("dkSky").textContent = sky;
@@ -1296,7 +1350,7 @@
         paintWeather(data);
       }
     } catch {
-      if (!cache) $("dkSky").textContent = "날씨를 못 받았어요 (인터넷 확인)";
+      if (!cache) $("dkSky").textContent = L("날씨를 못 받았어요 (인터넷 확인)", "Couldn't get the weather (check the internet)");
     }
     wxBusy = false;
   }
@@ -1329,18 +1383,18 @@
     fillSelects();
   }
   async function fillSelects() {
-    try { await regions(); } catch { $("dkChips").innerHTML = '<small>지역 목록을 불러오지 못했어요</small>'; return; }
+    try { await regions(); } catch { $("dkChips").innerHTML = "<small>" + L("지역 목록을 불러오지 못했어요", "Couldn't load the region list") + "</small>"; return; }
     const path = place().path || {};
     const sido = REG.s.find((x) => x[0] === path.sido) || null;
-    $("dkSido").innerHTML = opt("", "시·도") + REG.s.map((x) => opt(x[0], x[0])).join("");
+    $("dkSido").innerHTML = opt("", L("시·도", "Province")) + REG.s.map((x) => opt(x[0], x[0])).join("");
     $("dkSido").value = sido ? sido[0] : "";
     const sggs = sido ? sido[1] : [];
     const sgg = sggs.find((x) => x[0] === path.sgg) || null;
-    $("dkSgg").innerHTML = opt("", "시·군·구") + sggs.map((x) => opt(x[0], x[0])).join("");
+    $("dkSgg").innerHTML = opt("", L("시·군·구", "City/county")) + sggs.map((x) => opt(x[0], x[0])).join("");
     $("dkSgg").value = sgg ? sgg[0] : "";
     $("dkSgg").disabled = !sido;
     const dongs = sgg ? sgg[3] : [];
-    $("dkEmd").innerHTML = opt("", sgg ? "(구 전체)" : "읍·면·동") + dongs.map((d) => opt(d, d)).join("");
+    $("dkEmd").innerHTML = opt("", sgg ? L("(구 전체)", "(whole district)") : L("읍·면·동", "Town")) + dongs.map((d) => opt(d, d)).join("");
     $("dkEmd").value = path.emd && dongs.includes(path.emd) ? path.emd : "";
     $("dkEmd").disabled = !sgg;
   }
@@ -1378,7 +1432,7 @@
     const list = hit.slice(0, 12);
     $("dkChips").innerHTML = list.length
       ? list.map((x, i) => `<button data-i="${i}">${esc(x.emd ? `${x.emd} · ${x.sgg}` : `${x.sgg} · ${x.sido}`)}</button>`).join("")
-      : "<small>찾지 못했어요. 아래에서 차례로 골라 보세요</small>";
+      : "<small>" + L("찾지 못했어요. 아래에서 차례로 골라 보세요", "No match. Pick step by step below") + "</small>";
     $("dkChips").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
       choose(list[+b.dataset.i]);
       $("dkQ").value = "";
@@ -1401,7 +1455,7 @@
     if (!isDesk()) return;
     const fresh = widgetState && Date.now() - widgetAt < 6000;
     const w = fresh ? widgetState : null;
-    $("dkPcName").textContent = w ? (w.pcName || "") : "PC 연결 끊김";
+    $("dkPcName").textContent = w ? (w.pcName || "") : L("PC 연결 끊김", "PC disconnected");
     const cpu = w ? w.cpu : 0, ram = w ? w.memory : 0;
     $("dkCpu").textContent = w ? `${cpu}%` : "--%";
     $("dkRam").textContent = w ? `${ram}%` : "--%";
@@ -1439,8 +1493,8 @@
     const f = $("dkPicIn").files[0];
     $("dkPicIn").value = "";
     if (!f) return;
-    if (f.size > 25 * 1024 * 1024) { toast("25MB 보다 작은 사진·GIF를 골라 주세요"); return; }
-    try { await picSet(f); paintPic(); toast("사진을 넣었어요"); } catch { toast("사진을 저장하지 못했어요"); }
+    if (f.size > 25 * 1024 * 1024) { toast(L("25MB 보다 작은 사진·GIF를 골라 주세요", "Choose a photo or GIF under 25 MB")); return; }
+    try { await picSet(f); paintPic(); toast(L("사진을 넣었어요", "Photo added")); } catch { toast(L("사진을 저장하지 못했어요", "Couldn't save the photo")); }
   });
   $("dkPicDel").addEventListener("click", async () => { try { await picSet(null); } catch {} paintPic(); });
 
@@ -1506,7 +1560,7 @@
     document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("on", p.id === id || (isSplit() && p.id === "grid")));
     const gridShown = id === "grid" || isSplit();
     back.style.visibility = gridShown ? "" : "hidden";
-    title.textContent = gridShown ? (title.dataset.deck || "QuickDeck") : id === "pad" ? "트랙패드" : id === "keys" ? "키보드" : id === "music" ? "음악" : id === "send" ? "보내기" : id === "present" ? "발표" : "QuickDeck";
+    title.textContent = gridShown ? (title.dataset.deck || "QuickDeck") : id === "pad" ? L("트랙패드", "Trackpad") : id === "keys" ? L("키보드", "Keyboard") : id === "music" ? L("음악", "Music") : id === "send" ? L("보내기", "Send") : id === "present" ? L("발표", "Present") : "QuickDeck";
     if (id === "music") pollMedia();
     if (id === "pad" || id === "present") { window.scrollTo(0, 0); requestAnimationFrame(fitPad); }
     if (gridShown) requestAnimationFrame(render);
@@ -1567,7 +1621,7 @@
     try {
       if (docEl.requestFullscreen) await docEl.requestFullscreen({ navigationUI: "hide" });
       else docEl.webkitRequestFullscreen();
-    } catch { toast("이 브라우저에서는 전체 화면을 쓸 수 없어요"); }
+    } catch { toast(L("이 브라우저에서는 전체 화면을 쓸 수 없어요", "This browser doesn't support full screen")); }
   }
   function exitFs() {
     try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch {}
@@ -1576,7 +1630,7 @@
     const on = isFs();
     fsBtn.classList.toggle("on", on);
     fsBtn.textContent = on ? "⊡" : "⛶";
-    fsBtn.title = on ? "전체 화면 끝내기" : "전체 화면 (주소창 숨기기)";
+    fsBtn.title = on ? L("전체 화면 끝내기", "Exit full screen") : L("전체 화면 (주소창 숨기기)", "Full screen (hide the address bar)");
     if (typeof fitPad === "function") setTimeout(fitPad, 150);
   }
   if (canFs) {
@@ -1597,7 +1651,7 @@
   } else {
     // 아이폰 사파리는 웹 페이지 전체 화면을 지원하지 않는다
     optFull.disabled = true;
-    document.getElementById("fullNote").textContent = "아이폰에서는 공유 버튼 → '홈 화면에 추가'로 만든 아이콘으로 열면 주소창 없이 보여요";
+    document.getElementById("fullNote").textContent = L("아이폰에서는 공유 버튼 → '홈 화면에 추가'로 만든 아이콘으로 열면 주소창 없이 보여요", "On iPhone, open it from an icon made with Share → 'Add to Home Screen' to hide the address bar");
   }
 
   const optPaging = document.getElementById("optPaging");
@@ -1608,14 +1662,14 @@
   document.getElementById("setStart").addEventListener("click", () => {
     store.set("start", path.slice());
     updateStartInfo();
-    toast(path.length ? "이 폴더가 시작 화면이 됐어요" : "처음 화면을 시작 화면으로 정했어요");
+    toast(path.length ? L("이 폴더가 시작 화면이 됐어요", "This folder is now the start screen") : L("처음 화면을 시작 화면으로 정했어요", "Home is now the start screen"));
   });
   function updateStartInfo() {
     const sp = store.get("start", []);
-    if (!deck || !sp.length) { startInfo.textContent = "처음 화면"; return; }
+    if (!deck || !sp.length) { startInfo.textContent = L("처음 화면", "Home"); return; }
     let list = deck.buttons; const names = [];
     for (const id of sp) { const f = list.find((b) => b.id === id && b.kind === "folder"); if (!f) break; names.push(f.label); list = f.children; }
-    startInfo.textContent = names.length ? names.join(" › ") : "처음 화면";
+    startInfo.textContent = names.length ? names.join(" › ") : L("처음 화면", "Home");
   }
 
   // --- 화면 켜두기: 가능하면 Wake Lock, 안 되면(https 가 아닌 주소) 소리 없는 영상 재생으로 ---
@@ -1689,7 +1743,7 @@
     sendList.querySelectorAll("img").forEach((img) => URL.revokeObjectURL(img.src));
     sendList.innerHTML = "";
     refreshSendHead();
-    toast("목록을 지웠어요 (PC 에 저장된 파일은 그대로예요)");
+    toast(L("목록을 지웠어요 (PC 에 저장된 파일은 그대로예요)", "List cleared (files saved on the PC stay)"));
   });
 
   // ----- 한꺼번에 보낸 사진: PC 클립보드 '모두' / '한 장씩' -----
@@ -1699,30 +1753,30 @@
     if (!st || st.mode === "none" || !(st.total > 1)) { clipBar.hidden = true; return; }
     clipBar.hidden = false;
     if (st.mode === "all") {
-      cb.text.textContent = `📋 PC 클립보드: 사진 ${st.total}장 모두`;
-      cb.hint.textContent = "한글·메신저·탐색기에 Ctrl+V 하면 모두 붙어요. 카카오톡처럼 한 장만 붙는 곳은 '한 장씩'을 누르세요.";
+      cb.text.textContent = L(`📋 PC 클립보드: 사진 ${st.total}장 모두`, `📋 PC clipboard: all ${st.total} photos`);
+      cb.hint.textContent = L("한글·메신저·탐색기에 Ctrl+V 하면 모두 붙어요. 카카오톡처럼 한 장만 붙는 곳은 '한 장씩'을 누르세요.", "Ctrl+V pastes them all in documents, messengers and File Explorer. For apps that take one at a time, press 'One by one'.");
       cb.prev.disabled = true;
       cb.next.disabled = false;
-      cb.next.textContent = "한 장씩 ▶";
+      cb.next.textContent = L("한 장씩 ▶", "One by one ▶");
       cb.all.disabled = true;
     } else {
-      cb.text.textContent = `📋 한 장씩: 사진 ${st.index} / ${st.total}`;
+      cb.text.textContent = L(`📋 한 장씩: 사진 ${st.index} / ${st.total}`, `📋 One by one: photo ${st.index} / ${st.total}`);
       cb.hint.textContent = st.index < st.total
-        ? `지금 ${st.index}번째 사진이 클립보드에 있어요. 붙여 넣은 뒤 '다음 ▶'을 누르세요.`
-        : "마지막 사진이에요. 다 붙였으면 '모두'로 되돌려도 돼요.";
+        ? `지금 ${st.index}번째 사진이 클립보드에 있어요. 붙여 넣은 뒤 L("다음 ▶", "Next ▶")을 누르세요.`
+        : L("마지막 사진이에요. 다 붙였으면 '모두'로 되돌려도 돼요.", "This is the last photo. When you're done, press 'All' to go back.");
       cb.prev.disabled = st.index <= 1;
       cb.next.disabled = st.index >= st.total;
-      cb.next.textContent = st.index >= st.total ? "마지막" : "다음 ▶";
+      cb.next.textContent = st.index >= st.total ? L("마지막", "Last") : L("다음 ▶", "Next ▶");
       cb.all.disabled = false;
     }
   }
   async function clipStep(step) {
     try {
       const { j } = await xcall("POST", `/api/clip?step=${step}`);
-      if (!j.ok) return toast(j.error || "바꾸지 못했어요");
+      if (!j.ok) return toast(j.error || L("바꾸지 못했어요", "Couldn't change it"));
       if (navigator.vibrate) navigator.vibrate(10);
       paintClip(j);
-    } catch { setOnline(false); toast("PC 와 연결이 끊겼어요"); }
+    } catch { setOnline(false); toast(L("PC 와 연결이 끊겼어요", "Lost the connection to the PC")); }
   }
   cb.prev.addEventListener("click", () => clipStep(-1));
   cb.next.addEventListener("click", () => clipStep(1));
@@ -1784,8 +1838,8 @@
     let last = null, lastImage = null;
     for (let i = 0; i < n; i++) {
       const it = items[i];
-      const count = n > 1 ? `${i + 1}/${n}개 · ` : "";
-      sbShow("sending", { icon: "⏳", title: "PC로 보내는 중…", sub: count + it.name, pct: 0 });
+      const count = n > 1 ? `${i + 1}/${n} · ` : "";
+      sbShow("sending", { icon: "⏳", title: L("PC로 보내는 중…", "Sending to PC…"), sub: count + it.name, pct: 0 });
       const r = await upload(it.blob, it.name, { batch, of: n }, (pct) => {
         sb.fill.style.width = pct + "%";
         sb.sub.textContent = `${count}${it.name} · ${pct}%`;
@@ -1801,8 +1855,8 @@
       const okCount = n - failed.length;
       sbShow("fail", {
         icon: "❌",
-        title: okCount ? `${okCount}개 보냄 · ${failed.length}개 실패` : "보내지 못했어요",
-        sub: failed[0].error || "다시 시도해 주세요",
+        title: okCount ? `${okCount}개 보냄 · ${failed.length}개 실패` : L("보내지 못했어요", "Couldn't send"),
+        sub: failed[0].error || L("다시 시도해 주세요", "Please try again"),
         buttons: true,
       });
       sb.retry.onclick = () => sendItems(failed.map(({ blob, name }) => ({ blob, name })));
@@ -1811,12 +1865,12 @@
     if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
     paintClip(last.photoCount > 1 ? { mode: "all", total: last.photoCount } : { mode: "none" });
     const where =
-      last.clipKind === "image" ? "PC 클립보드에도 넣었어요\nCtrl+V로 바로 붙여 넣으세요"
-      : last.clipKind === "files" ? `PC 클립보드에 모두 넣었어요\n한글·메신저에 Ctrl+V · 카톡은 아래 '한 장씩'`
-      : "PC 의 받은 파일 폴더에 저장했어요";
+      last.clipKind === "image" ? L("PC 클립보드에도 넣었어요\nCtrl+V로 바로 붙여 넣으세요", "Also on the PC clipboard\nPaste with Ctrl+V")
+      : last.clipKind === "files" ? L(`PC 클립보드에 모두 넣었어요\n한글·메신저에 Ctrl+V · 카톡은 아래 '한 장씩'`, `All on the PC clipboard\nCtrl+V in documents/messengers · use 'One by one' below for apps that take one`)
+      : L("PC 의 받은 파일 폴더에 저장했어요", "Saved in the PC's received files folder");
     sbShow("done", {
       icon: "✅",
-      title: n > 1 ? `${n}개를 PC로 보냈어요` : "PC로 보냈어요",
+      title: n > 1 ? L(`${n}개를 PC로 보냈어요`, `Sent ${n} files to the PC`) : L("PC로 보냈어요", "Sent to the PC"),
       sub: where,
       thumb: lastImage ? URL.createObjectURL(lastImage) : null,
     });
@@ -1827,7 +1881,7 @@
     return new Promise((resolve) => {
       const li = document.createElement("li");
       const thumb = isPreviewable(blob) ? `<img class="th" src="${URL.createObjectURL(blob)}" alt="" />` : `<span class="fi">📄</span>`;
-      li.innerHTML = `${thumb}<span class="n">${esc(name)}</span><span class="st">보내는 중…</span><i class="bar"><b></b></i>`;
+      li.innerHTML = `${thumb}<span class="n">${esc(name)}</span><span class="st">${L("보내는 중…", "Sending…")}</span><i class="bar"><b></b></i>`;
       sendList.prepend(li);
       refreshSendHead();
       // 목록은 최근 20개까지만
@@ -1840,9 +1894,9 @@
       refreshSendHead();
       const st = li.querySelector(".st"), bar = li.querySelector(".bar b");
       const done = (r, text) => { li.classList.add(r.ok ? "ok" : "err"); st.textContent = text; resolve(r); };
-      if (blob.size > MAX_UPLOAD) return done({ ok: false, error: "파일이 너무 커요 (최대 500MB)" }, "너무 커요");
+      if (blob.size > MAX_UPLOAD) return done({ ok: false, error: L("파일이 너무 커요 (최대 500MB)", "The file is too large (max 500 MB)") }, L("너무 커요", "Too large"));
       const xhr = new XMLHttpRequest();
-      st.textContent = "준비 중…";
+      st.textContent = L("준비 중…", "Preparing…");
       sealFile(blob, { name, batch: meta.batch || "", of: meta.of || 1 }).then((sealed) => {
       xhr.open("POST", `/api/xu?h=${encodeURIComponent(sealed.h)}`);
       xhr.upload.onprogress = (e) => {
@@ -1857,14 +1911,14 @@
         try { j = xhr.status === 200 ? unseal(xhr.responseText).j : JSON.parse(xhr.responseText); } catch {}
         if (j.ok) {
           li.querySelector(".n").textContent = j.name || name;
-          done(j, j.clipKind ? "✓ 보냄 · 클립보드" : "✓ 보냄");
+          done(j, j.clipKind ? L("✓ 보냄 · 클립보드", "✓ Sent · clipboard") : L("✓ 보냄", "✓ Sent"));
         } else {
-          done({ ok: false, error: j.error || "보내지 못했어요" }, "실패");
+          done({ ok: false, error: j.error || L("보내지 못했어요", "Couldn't send") }, L("실패", "Failed"));
         }
       };
-      xhr.onerror = () => { setOnline(false); done({ ok: false, error: "PC 와 연결이 끊겼어요. 같은 와이파이(또는 USB)인지 확인해 주세요" }, "실패"); };
+      xhr.onerror = () => { setOnline(false); done({ ok: false, error: L("PC 와 연결이 끊겼어요. 같은 와이파이(또는 USB)인지 확인해 주세요", "Lost the connection to the PC. Check you're on the same Wi-Fi (or USB)") }, L("실패", "Failed")); };
       xhr.send(sealed.body);
-      }).catch(() => done({ ok: false, error: "파일을 준비하지 못했어요 (휴대폰 메모리가 부족할 수 있어요)" }, "실패"));
+      }).catch(() => done({ ok: false, error: L("파일을 준비하지 못했어요 (휴대폰 메모리가 부족할 수 있어요)", "Couldn't prepare the file (the phone may be low on memory)") }, L("실패", "Failed")));
     });
   }
 
@@ -1884,14 +1938,14 @@
       const url = URL.createObjectURL(file);
       const img = new Image();
       img.onload = () => { URL.revokeObjectURL(url); res(img); };
-      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("사진을 열지 못했어요")); };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error(L("사진을 열지 못했어요", "Couldn't open the photo"))); };
       img.src = url;
     });
   }
 
   async function scanFlow(file) {
     let img;
-    try { img = await loadImage(file); } catch { toast("이 사진은 스캔할 수 없어서 원본을 보내요"); return file; }
+    try { img = await loadImage(file); } catch { toast(L("이 사진은 스캔할 수 없어서 원본을 보내요", "This photo can't be scanned, so the original is sent")); return file; }
     // 작업용 원본: 긴 쪽 2400px 까지 (휴대폰 사진은 너무 커서 펴는 계산이 느려진다)
     const k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
     const W = Math.round(img.naturalWidth * k), H = Math.round(img.naturalHeight * k);
@@ -1941,10 +1995,10 @@
       cancel.onclick = () => finish(null);
       raw.onclick = () => finish(file);
       ok.onclick = () => {
-        ok.textContent = "펴는 중…";
+        ok.textContent = L("펴는 중…", "Straightening…");
         setTimeout(() => {
           const out = warp(src, pts, scanMode === "bw");
-          ok.textContent = "펴서 보내기";
+          ok.textContent = L("펴서 보내기", "Straighten & send");
           out.toBlob((b) => finish(b || file), "image/jpeg", 0.9);
         }, 30);
       };
@@ -2064,9 +2118,9 @@
     if (locked === on) return;
     locked = on;
     dragLock.classList.toggle("on", on);
-    dragLock.textContent = on ? "🖐 놓기" : "✊ 잡고 끌기";
+    dragLock.textContent = on ? L("🖐 놓기", "🖐 Release") : L("✊ 잡고 끌기", "✊ Grab & drag");
     setDrag(on);
-    if (on) toast("누른 채로 있어요. 손가락으로 옮긴 뒤 '놓기'를 누르세요");
+    if (on) toast(L("누른 채로 있어요. 손가락으로 옮긴 뒤 '놓기'를 누르세요", "Holding the button. Move with your finger, then press 'Release'"));
   }
   dragLock.addEventListener("click", () => setLock(!locked));
   // 다른 탭으로 가거나 화면을 끄면 누른 버튼을 놓는다 (PC 에서 버튼이 눌린 채 남지 않게)
@@ -2133,7 +2187,7 @@
     const v = text.value;
     if (!v) { text.focus(); return; }
     const j = await api("op=type", v);
-    if (j && j.ok) { text.value = ""; toast("PC로 보냈어요"); }
+    if (j && j.ok) { text.value = ""; toast(L("PC로 보냈어요", "Sent to the PC")); }
   });
   document.querySelectorAll("[data-key]").forEach((b) => b.addEventListener("click", () => {
     if (navigator.vibrate) navigator.vibrate(8);
@@ -2148,7 +2202,7 @@
     const s = Math.floor(prNow() / 1000);
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
     prTime.textContent = (h ? h + ":" + String(m).padStart(2, "0") : String(m).padStart(2, "0")) + ":" + String(sec).padStart(2, "0");
-    prRun.textContent = prStart ? "멈춤" : prAcc ? "계속" : "시작";
+    prRun.textContent = prStart ? L("멈춤", "Pause") : prAcc ? L("계속", "Resume") : L("시작", "Start");
     prRun.classList.toggle("run", !!prStart);
   }
   prRun.addEventListener("click", () => {
@@ -2168,7 +2222,7 @@
   function paintCover(on) {
     coverOn = !!on;
     prCover.classList.toggle("cover-on", coverOn);
-    prCover.textContent = coverOn ? "🔆 다시 보이기" : "⬛ 프로젝터 가리기";
+    prCover.textContent = coverOn ? L("🔆 다시 보이기", "🔆 Show again") : L("⬛ 프로젝터 가리기", "⬛ Blank projector");
   }
   prCover.addEventListener("click", () => {
     if (navigator.vibrate) navigator.vibrate(12);
@@ -2187,8 +2241,8 @@
     try {
       const { j } = await xcall("GET", "/api/media");
       const n = j.now;
-      song.textContent = n ? (n.title || "제목 없음") : "재생 중인 음악이 없어요";
-      singer.textContent = n ? (n.artist || n.source || "") : "유튜브·멜론·스포티파이 등에서 음악을 틀어 보세요";
+      song.textContent = n ? (n.title || L("제목 없음", "Untitled")) : L("재생 중인 음악이 없어요", "Nothing is playing");
+      singer.textContent = n ? (n.artist || n.source || "") : L("유튜브·멜론·스포티파이 등에서 음악을 틀어 보세요", "Play music on YouTube, Spotify and the like");
       playBtn.textContent = n && n.playing ? "⏸" : "▶";
       const a = n && n.art ? n.art : "";
       if (a !== lastArt) { lastArt = a; art.innerHTML = a ? `<img src="${a}" alt="">` : "🎵"; }
@@ -2277,7 +2331,7 @@
     }
     // 처음 화면 기록이 빠졌다: 무언가 열려 있으면 닫고, 아니면 안내 (한 번 더 누르면 정말 나간다)
     homeGuard = false;
-    if (!handleBack()) toast("한 번 더 누르면 리모컨에서 나가요");
+    if (!handleBack()) toast(L("한 번 더 누르면 리모컨에서 나가요", "Press again to leave the remote"));
   });
   // 버튼 탭 ↔ 다른 탭: 다른 탭으로 갈 때 기록 하나, 버튼 탭으로 직접 돌아오면 지운다
   let tabPushed = false;
@@ -2295,14 +2349,27 @@
   window.addEventListener("resize", render);
 
   if (!window.nacl) {
-    grid.innerHTML = '<div class="msg">보안 연결 준비에 실패했어요. 페이지를 새로 고쳐 주세요.</div>';
+    grid.innerHTML = '<div class="msg">' + L("보안 연결 준비에 실패했어요. 페이지를 새로 고쳐 주세요.", "Couldn't set up the secure connection. Please reload the page.") + "</div>";
     setOnline(false);
     return;
   }
   if (!token) {
-    grid.innerHTML = '<div class="msg">PC 의 QuickDeck 설정에서<br><b>휴대폰 리모컨</b>을 켜고 QR 코드를 찍어 주세요.</div>';
+    grid.innerHTML = '<div class="msg">' + L("PC 의 QuickDeck 설정에서<br><b>휴대폰 리모컨</b>을 켜고 QR 코드를 찍어 주세요.", "In QuickDeck settings on the PC, turn on<br><b>Phone remote</b> and scan the QR code.") + "</div>";
     setOnline(false);
     return;
+  }
+  /** PC 언어가 바뀌었을 때: 스크립트가 그리는 글도 새 언어로 */
+  function relabel() {
+    render();
+    paintPr();
+    paintCover(coverOn);
+    paintInbox();
+    updateStartInfo();
+    const onTab = tabs.find((b) => b.classList.contains("on"));
+    if (onTab) showTab(onTab.dataset.tab);
+    pollMedia();
+    paintFs();
+    if (isDesk()) { loadWeather(); tickClock(); paintDeskPc(); }
   }
   showTab(params.get("tab") || store.get("tab", "grid"));
   poll();

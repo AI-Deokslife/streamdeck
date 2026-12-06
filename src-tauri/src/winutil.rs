@@ -411,7 +411,7 @@ pub fn arrange_window(mode: &str) -> Result<(), String> {
     let fg = unsafe { GetForegroundWindow() } as isize;
     let target = if fg != 0 && fg != own { fg } else { LAST_FOREIGN.load(Ordering::SeqCst) };
     if target == 0 {
-        return Err("배치할 창이 없어요. 먼저 옮길 창을 클릭해 주세요".into());
+        return Err(crate::i18n::l("배치할 창이 없어요. 먼저 옮길 창을 클릭해 주세요", "No window to arrange. Click the window you want to move first").into());
     }
     let hwnd = target as HWND;
     let work_of = |mon: HMONITOR| -> RECT {
@@ -454,7 +454,7 @@ pub fn arrange_window(mode: &str) -> Result<(), String> {
                 let mut mons: Vec<HMONITOR> = Vec::new();
                 EnumDisplayMonitors(std::ptr::null_mut(), std::ptr::null(), Some(collect), &mut mons as *mut _ as LPARAM);
                 if mons.len() < 2 {
-                    return Err("모니터가 하나뿐이에요".into());
+                    return Err(crate::i18n::l("모니터가 하나뿐이에요", "There's only one monitor").into());
                 }
                 let i = mons.iter().position(|&m| m == mon).unwrap_or(0);
                 let n = work_of(mons[(i + 1) % mons.len()]);
@@ -467,7 +467,7 @@ pub fn arrange_window(mode: &str) -> Result<(), String> {
                 let ncy = (ch as i64 * nh as i64 / wh.max(1) as i64) as i32;
                 (nx, ny, ncx, ncy)
             }
-            _ => return Err(format!("알 수 없는 배치: {mode}")),
+            _ => return Err(crate::tr!("알 수 없는 배치: {mode}", "Unknown layout: {mode}")),
         };
         // Windows 10/11 창에는 보이지 않는 테두리(그림자 자리)가 있어서 그만큼 넓혀야 틈 없이 붙는다
         let (x, y, cx, cy) = if mode == "left" || mode == "right" {
@@ -484,7 +484,7 @@ pub fn arrange_window(mode: &str) -> Result<(), String> {
             (x, y, cx, cy)
         };
         if SetWindowPos(hwnd, std::ptr::null_mut(), x, y, cx, cy, SWP_NOZORDER | SWP_NOACTIVATE) == 0 {
-            return Err("창을 옮기지 못했어요 (관리자 권한 창일 수 있어요)".into());
+            return Err(crate::i18n::l("창을 옮기지 못했어요 (관리자 권한 창일 수 있어요)", "Couldn't move the window (it may be running as administrator)").into());
         }
     }
     Ok(())

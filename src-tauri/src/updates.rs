@@ -85,7 +85,7 @@ async fn run_check(app: &AppHandle, manual: bool) {
                 if manual {
                     let v = app.package_info().version.to_string();
                     crate::show_window(&app);
-                    status(&app, format!("지금 최신 버전이에요 (v{v})"), "info");
+                    status(&app, crate::tr!("지금 최신 버전이에요 (v{v})", "You're on the latest version (v{v})"), "info");
                 }
             }
             Err(e) => {
@@ -132,11 +132,11 @@ fn status(app: &AppHandle, text: String, kind: &'static str) {
 fn friendly_error(e: &str) -> String {
     let low = e.to_lowercase();
     if low.contains("release json") || low.contains("404") || low.contains("not found") {
-        "아직 GitHub에 올라온 업데이트 정보가 없어요. 지금 버전을 그대로 쓰시면 돼요".into()
+        crate::i18n::l("아직 GitHub에 올라온 업데이트 정보가 없어요. 지금 버전을 그대로 쓰시면 돼요", "No update information on GitHub yet. Keep using this version").into()
     } else if low.contains("dns") || low.contains("connect") || low.contains("timed out") || low.contains("network") {
-        "인터넷에 연결할 수 없어서 업데이트를 확인하지 못했어요".into()
+        crate::i18n::l("인터넷에 연결할 수 없어서 업데이트를 확인하지 못했어요", "Couldn't check for updates because there's no internet connection").into()
     } else {
-        format!("업데이트를 확인하지 못했어요 ({e})")
+        crate::tr!("업데이트를 확인하지 못했어요 ({e})", "Couldn't check for updates ({e})")
     }
 }
 
@@ -180,7 +180,7 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
         .check()
         .await
         .map_err(|e| e.to_string())?
-        .ok_or("새 버전이 없어요")?;
+        .ok_or(crate::i18n::l("새 버전이 없어요", "No new version"))?;
     let mut got = 0u64;
     let progress_app = app.clone();
     update
@@ -192,7 +192,7 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
             || {},
         )
         .await
-        .map_err(|e| format!("업데이트를 설치하지 못했어요: {e}"))?;
+        .map_err(|e| crate::tr!("업데이트를 설치하지 못했어요: {e}", "Couldn't install the update: {e}"))?;
     // 숨은 자리 말고 원래 자리를 기억하도록
     crate::autohide::reveal();
     app.restart();

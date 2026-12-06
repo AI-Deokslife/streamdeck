@@ -31,9 +31,9 @@ pub fn fetch(page_url: &str) -> Result<SiteIcon, String> {
     if !page.contains("://") {
         page = format!("https://{page}");
     }
-    let base = Url::parse(&page).map_err(|_| "웹 주소 형식이 아니에요".to_string())?;
+    let base = Url::parse(&page).map_err(|_| crate::i18n::l("웹 주소 형식이 아니에요", "That isn't a web address").to_string())?;
     if !matches!(base.scheme(), "http" | "https") {
-        return Err("http/https 주소만 아이콘을 가져올 수 있어요".into());
+        return Err(crate::i18n::l("http/https 주소만 아이콘을 가져올 수 있어요", "Icons can only be fetched for http/https addresses").into());
     }
     let agent = agent();
 
@@ -64,7 +64,7 @@ pub fn fetch(page_url: &str) -> Result<SiteIcon, String> {
             return Ok(SiteIcon { data_url: format!("data:{mime};base64,{}", STANDARD.encode(&bytes)), full: touch });
         }
     }
-    Err("이 사이트의 아이콘을 찾지 못했어요".into())
+    Err(crate::i18n::l("이 사이트의 아이콘을 찾지 못했어요", "Couldn't find this site's icon").into())
 }
 
 fn download_image(agent: &ureq::Agent, url: &Url) -> Result<(String, Vec<u8>), String> {
@@ -86,7 +86,7 @@ fn download_image(agent: &ureq::Agent, url: &Url) -> Result<(String, Vec<u8>), S
     });
     match mime {
         Some(m) if !bytes.is_empty() => Ok((m, bytes)),
-        _ => Err("이미지가 아님".into()),
+        _ => Err(crate::i18n::l("이미지가 아님", "Not an image").into()),
     }
 }
 

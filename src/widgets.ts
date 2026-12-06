@@ -1,3 +1,4 @@
+import { L } from "./i18n";
 // 정보를 보여주는 버튼(시계·타이머·CPU/메모리)의 화면 표시
 import { ActionType, DeckButton } from "./types";
 
@@ -24,7 +25,7 @@ export interface WidgetFace {
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export function formatDate(d: Date): string {
-  return `${d.getMonth() + 1}월 ${d.getDate()}일 (${"일월화수목금토"[d.getDay()]})`;
+  return L(`${d.getMonth() + 1}월 ${d.getDate()}일 (${"일월화수목금토"[d.getDay()]})`, d.toLocaleDateString("en-US", { month: "short", day: "numeric", weekday: "short" }));
 }
 
 export function formatRemaining(ms: number): string {
@@ -46,7 +47,7 @@ export function widgetFace(b: DeckButton, now: Date, w: WidgetState | null): Wid
       const t = w?.timers[b.id];
       const remaining = t ? t.remainingMs : total;
       return {
-        lines: [t?.done ? "끝!" : formatRemaining(remaining)],
+        lines: [t?.done ? L("끝!", "Done!") : formatRemaining(remaining)],
         progress: total ? remaining / total : 0,
         state: t?.done ? "done" : t?.running ? "running" : "paused",
       };

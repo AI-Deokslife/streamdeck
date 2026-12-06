@@ -299,7 +299,7 @@ pub fn allow_usb(app: &AppHandle) -> Result<RemoteStatus, String> {
     info.lpParameters = params.as_ptr();
     info.nShow = 0; // SW_HIDE
     if unsafe { ShellExecuteExW(&mut info) } == 0 {
-        return Err("관리자 확인을 취소해서 허용하지 못했어요.".into());
+        return Err(crate::i18n::l("관리자 확인을 취소해서 허용하지 못했어요.", "The administrator prompt was canceled, so it wasn't allowed.").into());
     }
     let mut code = 1u32;
     if !info.hProcess.is_null() {
@@ -310,7 +310,7 @@ pub fn allow_usb(app: &AppHandle) -> Result<RemoteStatus, String> {
         }
     }
     if code != 0 || !usb_rule_exists(true) {
-        return Err("방화벽 규칙을 추가하지 못했어요. 안내대로 USB 네트워크를 '개인'으로 바꿔 보세요.".into());
+        return Err(crate::i18n::l("방화벽 규칙을 추가하지 못했어요. 안내대로 USB 네트워크를 '개인'으로 바꿔 보세요.", "Couldn't add the firewall rule. Try setting the USB network to 'Private' as described.").into());
     }
     Ok(status(app))
 }
@@ -426,7 +426,7 @@ pub fn clip_step(app: &AppHandle, step: i32) -> Result<Value, String> {
     let files = RECEIVE_BATCH.lock().unwrap().as_ref().map(|(_, f)| f.clone()).unwrap_or_default();
     let total = batch_photos(&files).len();
     if total == 0 {
-        return Err("한꺼번에 보낸 사진이 없어요".into());
+        return Err(crate::i18n::l("한꺼번에 보낸 사진이 없어요", "No batch of photos was sent").into());
     }
     let mut pos = CLIP_POS.lock().unwrap();
     let next = match (step, *pos) {
@@ -468,7 +468,7 @@ pub fn set_receive(app: &AppHandle, save_dir: Option<String>, clip_image: Option
 /// 받는 폴더 (없으면 만든다)
 pub fn receive_dir_now(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = receive_dir(app, &load_settings(app));
-    fs::create_dir_all(&dir).map_err(|e| format!("폴더를 만들지 못했어요: {e}"))?;
+    fs::create_dir_all(&dir).map_err(|e| crate::tr!("폴더를 만들지 못했어요: {e}", "Couldn't create the folder: {e}"))?;
     Ok(dir)
 }
 
@@ -520,7 +520,7 @@ fn start(app: &AppHandle) {
             Err(e) => last_err = e.to_string(),
         }
     }
-    *state.error.lock().unwrap() = Some(format!("휴대폰 리모컨을 켜지 못했어요: {last_err}"));
+    *state.error.lock().unwrap() = Some(crate::tr!("휴대폰 리모컨을 켜지 못했어요: {last_err}", "Couldn't turn on the phone remote: {last_err}"));
 }
 
 // ---------------- 요청 처리 ----------------
@@ -837,7 +837,7 @@ fn handle(host: &dyn Host, mut req: Request) {
 
     let cipher = crate::remotecrypt::cipher(&host.token());
     let deny = |req: Request, msg: &str| respond_json(req, 403, json!({ "ok": false, "error": msg }));
-    const WRONG_KEY: &str = "열쇠가 맞지 않아요. PC 의 QR 코드를 다시 찍어 주세요";
+    let wrong_key = crate::i18n::l("열쇠가 맞지 않아요. PC 의 QR 코드를 다시 찍어 주세요", "The key doesn't match. Scan the QR code on the PC again");
 
     match (req.method(), path.as_str()) {
         // 암호화된 요청: 본문 = base64(nonce + 암호문{m, p, b, ts})
@@ -845,10 +845,10 @@ fn handle(host: &dyn Host, mut req: Request) {
             let mut text = String::new();
             let _ = req.as_reader().take(4 * 1024 * 1024).read_to_string(&mut text);
             let Some((nonce, plain)) = crate::remotecrypt::open(&cipher, &text) else {
-                return deny(req, WRONG_KEY);
+                return deny(req, wrong_key);
             };
             let Ok(msg) = serde_json::from_slice::<Value>(&plain) else {
-                return deny(req, WRONG_KEY);
+                return deny(req, wrong_key);
             };
             let ts = msg.get("ts").and_then(Value::as_u64).unwrap_or(0);
             if let Err(e) = crate::remotecrypt::check_fresh(nonce, ts) {
@@ -863,10 +863,10 @@ fn handle(host: &dyn Host, mut req: Request) {
         // 암호화된 파일 보내기: h = 머리(이름·크기 등), 본문 = 암호화된 조각들
         (Method::Post, "/api/xu") => {
             let Some((nonce, plain)) = get("h").and_then(|h| crate::remotecrypt::open(&cipher, h)) else {
-                return deny(req, WRONG_KEY);
+                return deny(req, wrong_key);
             };
             let Ok(head) = serde_json::from_slice::<Value>(&plain) else {
-                return deny(req, WRONG_KEY);
+                return deny(req, wrong_key);
             };
             let ts = head.get("ts").and_then(Value::as_u64).unwrap_or(0);
             if let Err(e) = crate::remotecrypt::check_fresh(nonce, ts) {
@@ -875,7 +875,7 @@ fn handle(host: &dyn Host, mut req: Request) {
             let size = head.get("size").and_then(Value::as_u64).unwrap_or(0);
             if size > crate::receive::MAX_BYTES {
                 let mb = crate::receive::MAX_BYTES / 1024 / 1024;
-                return respond_sealed(req, &cipher, 413, json!({ "ok": false, "error": format!("파일이 너무 커요 (최대 {mb}MB)") }));
+                return respond_sealed(req, &cipher, 413, json!({ "ok": false, "error": crate::tr!("파일이 너무 커요 (최대 {mb}MB)", "The file is too large (max {mb} MB)") }));
             }
             let name = head.get("name").and_then(Value::as_str).unwrap_or("").to_string();
             let batch = head
@@ -897,10 +897,10 @@ fn handle(host: &dyn Host, mut req: Request) {
             let mut text = String::new();
             let _ = req.as_reader().take(64 * 1024).read_to_string(&mut text);
             let Some((nonce, plain)) = crate::remotecrypt::open(&cipher, &text) else {
-                return deny(req, WRONG_KEY);
+                return deny(req, wrong_key);
             };
             let Ok(msg) = serde_json::from_slice::<Value>(&plain) else {
-                return deny(req, WRONG_KEY);
+                return deny(req, wrong_key);
             };
             let ts = msg.get("ts").and_then(Value::as_u64).unwrap_or(0);
             if let Err(e) = crate::remotecrypt::check_fresh(nonce, ts) {
@@ -908,7 +908,7 @@ fn handle(host: &dyn Host, mut req: Request) {
             }
             let id = msg.get("id").and_then(Value::as_str).unwrap_or("");
             let Some((_name, size, file)) = host.outbox_file(id) else {
-                return respond_sealed(req, &cipher, 404, json!({ "ok": false, "error": "PC 에서 지웠거나 시간이 지나서 사라졌어요" }));
+                return respond_sealed(req, &cipher, 404, json!({ "ok": false, "error": crate::i18n::l("PC 에서 지웠거나 시간이 지나서 사라졌어요", "It was removed on the PC or has expired") }));
             };
             let len = crate::remotecrypt::FrameEncoder::<Box<dyn Read + Send>>::total_len(size);
             let reader = crate::remotecrypt::FrameEncoder::new(file, cipher, size);
@@ -923,8 +923,8 @@ fn handle(host: &dyn Host, mut req: Request) {
             .with_chunked_threshold(usize::MAX));
         }
         // 예전 방식(열쇠를 주소에 그대로 싣는 요청)은 더 이상 받지 않는다
-        (_, p) if p.starts_with("/api/") => deny(req, WRONG_KEY),
-        _ => respond_json(req, 404, json!({ "ok": false, "error": "없는 주소예요" })),
+        (_, p) if p.starts_with("/api/") => deny(req, wrong_key),
+        _ => respond_json(req, 404, json!({ "ok": false, "error": crate::i18n::l("없는 주소예요", "Not found") })),
     }
 }
 
@@ -951,17 +951,18 @@ fn route(host: &dyn Host, method: &Method, inner: &str, body: &mut dyn Read) -> 
             let out = host.outbox_rev();
             let cover = host.cover_on();
             if get("v").and_then(|v| v.parse::<u64>().ok()) == Some(version) {
-                return (200, json!({ "changed": false, "version": version, "activeFolder": active, "out": out, "cover": cover }));
+                return (200, json!({ "changed": false, "version": version, "activeFolder": active, "out": out, "cover": cover, "lang": crate::i18n::code() }));
             }
             let mut deck = host.deck(version);
             deck["activeFolder"] = json!(active);
             deck["out"] = json!(out);
             deck["cover"] = json!(cover);
+            deck["lang"] = json!(crate::i18n::code());
             (200, deck)
         }
         (Method::Post, "/api/press") => {
             let Some(id) = get("id") else {
-                return (400, json!({ "ok": false, "error": "버튼 id 가 없어요" }));
+                return (400, json!({ "ok": false, "error": crate::i18n::l("버튼 id 가 없어요", "Missing button id") }));
             };
             match host.press(id, get("long") == Some("1")) {
                 Ok(()) => (200, json!({ "ok": true })),
@@ -983,14 +984,14 @@ fn route(host: &dyn Host, method: &Method, inner: &str, body: &mut dyn Read) -> 
             let _ = body.take(20_000).read_to_string(&mut text);
             let getter = |k: &str| get(k).map(str::to_string);
             let Some(c) = parse_control(get("op").unwrap_or(""), &getter, &text) else {
-                return (400, json!({ "ok": false, "error": "알 수 없는 조작이에요" }));
+                return (400, json!({ "ok": false, "error": crate::i18n::l("알 수 없는 조작이에요", "Unknown control") }));
             };
             match host.control(c) {
                 Ok(()) => (200, json!({ "ok": true })),
                 Err(e) => (200, json!({ "ok": false, "error": e })),
             }
         }
-        _ => (404, json!({ "ok": false, "error": "없는 주소예요" })),
+        _ => (404, json!({ "ok": false, "error": crate::i18n::l("없는 주소예요", "Not found") })),
     }
 }
 

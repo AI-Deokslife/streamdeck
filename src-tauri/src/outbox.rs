@@ -119,19 +119,19 @@ fn view(it: &Item) -> ItemView {
 }
 
 fn too_big(size: u64) -> String {
-    format!("파일이 너무 커요 ({}MB, 한 번에 최대 {}MB)", size / 1024 / 1024, MAX_BYTES / 1024 / 1024)
+    crate::tr!("파일이 너무 커요 ({}MB, 한 번에 최대 {}MB)", "The file is too large ({} MB, max {} MB)", size / 1024 / 1024, MAX_BYTES / 1024 / 1024)
 }
 
 /// PC 의 파일을 맡긴다 (파일 고르기 창에서 고른 것)
 pub fn add_file(path: PathBuf) -> Result<ItemView, String> {
-    let meta = fs::metadata(&path).map_err(|e| format!("파일을 열 수 없어요: {e}"))?;
+    let meta = fs::metadata(&path).map_err(|e| crate::tr!("파일을 열 수 없어요: {e}", "Couldn't open the file: {e}"))?;
     if !meta.is_file() {
-        return Err("폴더는 보낼 수 없어요. 파일을 골라 주세요".into());
+        return Err(crate::i18n::l("폴더는 보낼 수 없어요. 파일을 골라 주세요", "Folders can't be sent. Please choose files").into());
     }
     if meta.len() > MAX_BYTES {
         return Err(too_big(meta.len()));
     }
-    let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "파일".into());
+    let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| crate::i18n::l("파일", "File").into());
     push(name, meta.len(), Body::File { path, temp: false })
 }
 
@@ -151,7 +151,7 @@ fn safe_name(name: &str) -> String {
     let clean: String = base.chars().map(|c| if r#"<>:"|?*"#.contains(c) || c.is_control() { '_' } else { c }).collect();
     let clean = clean.trim_matches(|c| c == '.' || c == ' ').to_string();
     if clean.is_empty() {
-        "파일".into()
+        crate::i18n::l("파일", "File").into()
     } else {
         clean.chars().take(120).collect()
     }
@@ -164,9 +164,9 @@ pub fn add_bytes(name: &str, bytes: &[u8]) -> Result<ItemView, String> {
     }
     let name = safe_name(name);
     let dir = temp_dir().join(new_id());
-    fs::create_dir_all(&dir).map_err(|e| format!("임시 폴더를 만들지 못했어요: {e}"))?;
+    fs::create_dir_all(&dir).map_err(|e| crate::tr!("임시 폴더를 만들지 못했어요: {e}", "Couldn't create a temporary folder: {e}"))?;
     let path = dir.join(&name);
-    fs::write(&path, bytes).map_err(|e| format!("파일을 저장하지 못했어요: {e}"))?;
+    fs::write(&path, bytes).map_err(|e| crate::tr!("파일을 저장하지 못했어요: {e}", "Couldn't save the file: {e}"))?;
     push(name, bytes.len() as u64, Body::File { path, temp: true })
 }
 
@@ -174,10 +174,10 @@ pub fn add_bytes(name: &str, bytes: &[u8]) -> Result<ItemView, String> {
 pub fn add_text(text: &str) -> Result<ItemView, String> {
     let text = text.trim();
     if text.is_empty() {
-        return Err("보낼 글이 없어요. 먼저 글을 복사(Ctrl+C)해 주세요".into());
+        return Err(crate::i18n::l("보낼 글이 없어요. 먼저 글을 복사(Ctrl+C)해 주세요", "No text to send. Copy some text first (Ctrl+C)").into());
     }
     if text.chars().count() > MAX_TEXT {
-        return Err(format!("글이 너무 길어요 (최대 {MAX_TEXT}자)"));
+        return Err(crate::tr!("글이 너무 길어요 (최대 {MAX_TEXT}자)", "The text is too long (max {MAX_TEXT} characters)"));
     }
     let first: String = text.lines().next().unwrap_or("").chars().take(40).collect();
     push(first, text.len() as u64, Body::Text(text.to_string()))

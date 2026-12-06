@@ -1,3 +1,4 @@
+import { L } from "./i18n";
 import { useRef, useState } from "react";
 
 const MODIFIER_CODES = new Set([
@@ -49,8 +50,13 @@ const LABELS: Record<string, string> = {
   esc: "Esc", escape: "Esc", enter: "Enter", tab: "Tab", space: "Space", backspace: "⌫ Backspace",
   delete: "Del", insert: "Ins", home: "Home", end: "End", pageup: "PgUp", pagedown: "PgDn",
   up: "↑", down: "↓", left: "←", right: "→", arrowup: "↑", arrowdown: "↓", arrowleft: "←", arrowright: "→",
-  volumeup: "🔊 볼륨+", volumedown: "🔉 볼륨-", mute: "🔇 음소거", playpause: "⏯ 재생",
-  next: "⏭ 다음", prev: "⏮ 이전", printscreen: "PrtSc",
+  get volumeup() { return L("🔊 볼륨+", "🔊 Vol+"); },
+  get volumedown() { return L("🔉 볼륨-", "🔉 Vol-"); },
+  get mute() { return L("🔇 음소거", "🔇 Mute"); },
+  get playpause() { return L("⏯ 재생", "⏯ Play"); },
+  get next() { return L("⏭ 다음", "⏭ Next"); },
+  get prev() { return L("⏮ 이전", "⏮ Prev"); },
+  printscreen: "PrtSc",
   minus: "-", equal: "=", comma: ",", period: ".", slash: "/", semicolon: ";", quote: "'",
   backquote: "`", bracketleft: "[", bracketright: "]", backslash: "\\",
 };
@@ -122,7 +128,7 @@ export default function HotkeyInput({ value, onChange, mode, placeholder }: Prop
 
     if (mode === "global") {
       if (noMods && !isSafeAlone(e.code)) {
-        setWarn("전역 단축키는 Ctrl·Alt·Shift·Win 중 하나와 함께 눌러 주세요 (글자만 쓰면 타이핑이 막혀요)");
+        setWarn(L("전역 단축키는 Ctrl·Alt·Shift·Win 중 하나와 함께 눌러 주세요 (글자만 쓰면 타이핑이 막혀요)", "Use a global hotkey with Ctrl, Alt, Shift or Win (a plain letter would block typing)"));
         return;
       }
       setWarn("");
@@ -140,12 +146,12 @@ export default function HotkeyInput({ value, onChange, mode, placeholder }: Prop
         <input
           autoFocus
           value={value}
-          placeholder={mode === "send" ? "예: ctrl+shift+esc, volumeup, ctrl+n t" : "예: Ctrl+Alt+KeyK"}
+          placeholder={mode === "send" ? L("예: ctrl+shift+esc, volumeup, ctrl+n t", "e.g. ctrl+shift+esc, volumeup, ctrl+n t") : L("예: Ctrl+Alt+KeyK", "e.g. Ctrl+Alt+KeyK")}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && setTyping(false)}
         />
         <button type="button" className="small" onClick={() => setTyping(false)}>
-          완료
+          {L("완료", "Done")}
         </button>
       </div>
     );
@@ -159,7 +165,7 @@ export default function HotkeyInput({ value, onChange, mode, placeholder }: Prop
           className={"keycap-box" + (focused ? " recording" : "")}
           tabIndex={0}
           role="textbox"
-          aria-label="단축키 입력 — 키를 누르세요"
+          aria-label={L("단축키 입력 — 키를 누르세요", "Shortcut input — press keys")}
           onFocus={() => {
             setFocused(true);
             recordedThisFocus.current = false;
@@ -171,7 +177,7 @@ export default function HotkeyInput({ value, onChange, mode, placeholder }: Prop
           onKeyDown={onKeyDown}
         >
           {combos.length === 0 && (
-            <span className="keycap-placeholder">{focused ? "키를 누르세요…" : placeholder ?? "클릭하고 키를 누르세요"}</span>
+            <span className="keycap-placeholder">{focused ? L("키를 누르세요…", "Press keys…") : placeholder ?? L("클릭하고 키를 누르세요", "Click, then press keys")}</span>
           )}
           {combos.map((keys, i) => (
             <span key={i} className="keycap-combo">
@@ -186,14 +192,14 @@ export default function HotkeyInput({ value, onChange, mode, placeholder }: Prop
           ))}
           {focused && combos.length > 0 && <span className="keycap-caret" />}
         </div>
-        <button type="button" className="small ghost" title="글자로 직접 입력" onClick={() => setTyping(true)}>
+        <button type="button" className="small ghost" title={L("글자로 직접 입력", "Type it as text")} onClick={() => setTyping(true)}>
           ✎
         </button>
         {value && (
           <button
             type="button"
             className="small ghost"
-            title="지우기"
+            title={L("지우기", "Clear")}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => onChange("")}
           >
@@ -204,8 +210,8 @@ export default function HotkeyInput({ value, onChange, mode, placeholder }: Prop
       {focused && !warn && (
         <span className="keycap-hint">
           {mode === "send"
-            ? "이어서 누르면 순서대로 추가돼요 (예: Ctrl+N 다음 T) · ⌫ 마지막 지우기"
-            : "누른 조합으로 바로 바뀌어요 · ⌫ 지우기"}
+            ? L("이어서 누르면 순서대로 추가돼요 (예: Ctrl+N 다음 T) · ⌫ 마지막 지우기", "Keep pressing to add keys in order (e.g. Ctrl+N then T) · ⌫ removes the last")
+            : L("누른 조합으로 바로 바뀌어요 · ⌫ 지우기", "Replaced by the keys you press · ⌫ clears")}
         </span>
       )}
       {warn && <span className="keycap-hint warn">{warn}</span>}

@@ -36,7 +36,7 @@ pub fn protect(text: &str) -> Result<String, String> {
         CryptProtectData(&input, std::ptr::null(), &entropy, std::ptr::null(), std::ptr::null(), CRYPTPROTECT_UI_FORBIDDEN, &mut out)
     };
     if ok == 0 {
-        return Err("비밀 텍스트를 잠그지 못했어요".into());
+        return Err(crate::i18n::l("비밀 텍스트를 잠그지 못했어요", "Couldn't lock the secret text").into());
     }
     Ok(format!("{PREFIX}{}", STANDARD.encode(unsafe { take(out) })))
 }
@@ -46,7 +46,7 @@ pub fn unprotect(stored: &str) -> Result<String, String> {
     let Some(b64) = stored.strip_prefix(PREFIX) else {
         return Ok(stored.to_string());
     };
-    let data = STANDARD.decode(b64.trim()).map_err(|_| "비밀 텍스트가 손상됐어요".to_string())?;
+    let data = STANDARD.decode(b64.trim()).map_err(|_| crate::i18n::l("비밀 텍스트가 손상됐어요", "The secret text is damaged").to_string())?;
     let input = blob(&data);
     let entropy = blob(ENTROPY);
     let mut out = CRYPT_INTEGER_BLOB { cbData: 0, pbData: std::ptr::null_mut() };
@@ -54,9 +54,9 @@ pub fn unprotect(stored: &str) -> Result<String, String> {
         CryptUnprotectData(&input, std::ptr::null_mut(), &entropy, std::ptr::null(), std::ptr::null(), CRYPTPROTECT_UI_FORBIDDEN, &mut out)
     };
     if ok == 0 {
-        return Err("다른 PC나 다른 Windows 계정에서 만든 비밀 텍스트라 풀 수 없어요".into());
+        return Err(crate::i18n::l("다른 PC나 다른 Windows 계정에서 만든 비밀 텍스트라 풀 수 없어요", "This secret text was made on another PC or Windows account and can't be unlocked").into());
     }
-    String::from_utf8(unsafe { take(out) }).map_err(|_| "비밀 텍스트가 손상됐어요".to_string())
+    String::from_utf8(unsafe { take(out) }).map_err(|_| crate::i18n::l("비밀 텍스트가 손상됐어요", "The secret text is damaged").to_string())
 }
 
 /// 버튼 안의 모든 동작(멀티 단계, 번갈아, 길게 누르기, 폴더 안까지)에 f 를 적용

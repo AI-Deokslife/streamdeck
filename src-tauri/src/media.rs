@@ -23,9 +23,9 @@ fn endpoint() -> Result<IAudioEndpointVolume, String> {
         // 이미 초기화된 스레드면 실패해도 괜찮다
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         let en: IMMDeviceEnumerator =
-            CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_INPROC_SERVER).map_err(|e| format!("오디오 장치를 찾지 못했어요: {e}"))?;
-        let dev = en.GetDefaultAudioEndpoint(eRender, eConsole).map_err(|e| format!("스피커를 찾지 못했어요: {e}"))?;
-        dev.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None).map_err(|e| format!("볼륨을 읽지 못했어요: {e}"))
+            CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_INPROC_SERVER).map_err(|e| crate::tr!("오디오 장치를 찾지 못했어요: {e}", "Couldn't find an audio device: {e}"))?;
+        let dev = en.GetDefaultAudioEndpoint(eRender, eConsole).map_err(|e| crate::tr!("스피커를 찾지 못했어요: {e}", "Couldn't find speakers: {e}"))?;
+        dev.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None).map_err(|e| crate::tr!("볼륨을 읽지 못했어요: {e}", "Couldn't read the volume: {e}"))
     }
 }
 
@@ -126,13 +126,13 @@ fn read_thumbnail(
 
 /// "toggle" / "next" / "prev"
 pub fn media_command(cmd: &str) -> Result<(), String> {
-    let s = session().ok_or("지금 재생 중인 음악이 없어요")?;
+    let s = session().ok_or(crate::i18n::l("지금 재생 중인 음악이 없어요", "Nothing is playing right now"))?;
     let op = match cmd {
         "next" => s.TrySkipNextAsync(),
         "prev" => s.TrySkipPreviousAsync(),
         _ => s.TryTogglePlayPauseAsync(),
     };
-    op.and_then(|o| o.get()).map(|_| ()).map_err(|e| format!("음악 조작 실패: {e}"))
+    op.and_then(|o| o.get()).map(|_| ()).map_err(|e| crate::tr!("음악 조작 실패: {e}", "Couldn't control playback: {e}"))
 }
 
 #[cfg(test)]

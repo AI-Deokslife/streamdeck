@@ -1,3 +1,4 @@
+import { L } from "./i18n";
 // 폴더 트리 다루기. path = 루트에서부터 들어간 폴더 버튼 id 목록.
 import { DeckButton } from "./types";
 
@@ -72,7 +73,7 @@ export interface FolderOption {
 
 /** "다른 폴더로 이동"에 쓸 목록. exclude 버튼 자신과 그 하위 폴더는 뺀다 */
 export function folderOptions(root: DeckButton[], excludeId: string): FolderOption[] {
-  const out: FolderOption[] = [{ path: [], label: "🏠 처음 화면" }];
+  const out: FolderOption[] = [{ path: [], label: L("🏠 처음 화면", "🏠 Home") }];
   function walk(list: DeckButton[], base: Path, labels: string[]) {
     for (const b of list) {
       const kids = childrenOf(b);

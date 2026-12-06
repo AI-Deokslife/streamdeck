@@ -26,7 +26,7 @@ pub fn cancel() {
 /// 캡처하는 동안 우리 창은 숨겨서 화면을 가리지 않게 한다.
 pub fn capture_region(app: &AppHandle) -> Result<Vec<u8>, String> {
     if RUNNING.swap(true, Ordering::SeqCst) {
-        return Err("이미 캡처 중이에요".into());
+        return Err(crate::i18n::l("이미 캡처 중이에요", "A capture is already running").into());
     }
     CANCEL.store(false, Ordering::SeqCst);
     let window = app.get_webview_window("main");
@@ -49,7 +49,7 @@ fn wait_for_capture(app: &AppHandle) -> Result<Vec<u8>, String> {
     let mut seq = unsafe { GetClipboardSequenceNumber() };
     app.opener()
         .open_url("ms-screenclip:", None::<&str>)
-        .map_err(|e| format!("캡처 도구를 열지 못했어요: {e}"))?;
+        .map_err(|e| crate::tr!("캡처 도구를 열지 못했어요: {e}", "Couldn't open the capture tool: {e}"))?;
 
     let start = Instant::now();
     // 캡처 화면(오버레이) 창. Esc 로 닫으면 클립보드가 안 바뀌므로, 창이 사라진 걸 보고 취소로 판단한다
@@ -57,7 +57,7 @@ fn wait_for_capture(app: &AppHandle) -> Result<Vec<u8>, String> {
     let mut closed_at: Option<Instant> = None;
     while start.elapsed() < TIMEOUT {
         if CANCEL.load(Ordering::SeqCst) {
-            return Err("캡처를 취소했어요".into());
+            return Err(crate::i18n::l("캡처를 취소했어요", "Capture canceled").into());
         }
         let now = unsafe { GetClipboardSequenceNumber() };
         if now != seq {
@@ -82,11 +82,11 @@ fn wait_for_capture(app: &AppHandle) -> Result<Vec<u8>, String> {
         }
         // 오버레이가 닫히고 잠시 기다려도 이미지가 안 들어오면 사용자가 취소한 것
         if closed_at.is_some_and(|t| t.elapsed() > CLOSE_GRACE) {
-            return Err("캡처를 취소했어요".into());
+            return Err(crate::i18n::l("캡처를 취소했어요", "Capture canceled").into());
         }
         thread::sleep(Duration::from_millis(150));
     }
-    Err("시간이 지나 캡처를 멈췄어요. 다시 눌러 주세요".into())
+    Err(crate::i18n::l("시간이 지나 캡처를 멈췄어요. 다시 눌러 주세요", "The capture timed out. Please try again").into())
 }
 
 /// 오버레이가 닫힌 뒤 클립보드에 이미지가 들어올 때까지 기다려 주는 시간

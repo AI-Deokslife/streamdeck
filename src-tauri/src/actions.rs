@@ -35,9 +35,9 @@ pub fn run(app: &AppHandle, action: &Action, from_hotkey: bool, inherited_apps: 
             let mut wait_mods = from_hotkey;
             for (i, step) in steps.iter().enumerate() {
                 if matches!(step, Action::Multi { .. } | Action::Folder { .. } | Action::Toggle { .. }) {
-                    return Err(format!("{}번째 단계: 멀티 액션/폴더는 단계로 넣을 수 없습니다", i + 1));
+                    return Err(crate::tr!("{}번째 단계: 멀티 액션/폴더는 단계로 넣을 수 없습니다", "Step {}: a multi-action or folder can't be a step", i + 1));
                 }
-                run(app, step, wait_mods, inherited_apps).map_err(|e| format!("{}번째 단계 실패: {e}", i + 1))?;
+                run(app, step, wait_mods, inherited_apps).map_err(|e| crate::tr!("{}번째 단계 실패: {e}", "Step {} failed: {e}", i + 1))?;
                 if matches!(step, Action::Keys { .. } | Action::Text { .. }) {
                     wait_mods = false;
                 }
@@ -51,7 +51,7 @@ pub fn run(app: &AppHandle, action: &Action, from_hotkey: bool, inherited_apps: 
             .creation_flags(CREATE_NO_WINDOW)
             .spawn()
             .map(|_| ())
-            .map_err(|e| format!("스크립트 실행 실패: {e}")),
+            .map_err(|e| crate::tr!("스크립트 실행 실패: {e}", "Couldn't run the script: {e}")),
         Action::Keys { keys, app: target } => {
             prepare_input(from_hotkey, &pick_targets(target, inherited_apps))?;
             send_keys(keys)
@@ -60,7 +60,7 @@ pub fn run(app: &AppHandle, action: &Action, from_hotkey: bool, inherited_apps: 
             prepare_input(from_hotkey, &pick_targets(target, inherited_apps))?;
             if *typing {
                 let mut enigo = new_enigo()?;
-                enigo.text(text).map_err(|e| format!("텍스트 입력 실패: {e}"))
+                enigo.text(text).map_err(|e| crate::tr!("텍스트 입력 실패: {e}", "Couldn't type the text: {e}"))
             } else {
                 paste_text(text, *secret)
             }
@@ -82,7 +82,7 @@ const PASTE_SETTLE_MS: u64 = 400;
 /// 한 글자씩 키를 보내는 방식과 달리 한글 입력기 상태와 상관없이 그대로 들어간다.
 /// secret 이면 Windows 클립보드 기록(Win+V)·다른 기기 동기화·클립보드 감시 프로그램에 남지 않게 표시해서 넣는다
 fn paste_text(text: &str, secret: bool) -> Result<(), String> {
-    let mut cb = arboard::Clipboard::new().map_err(|e| format!("클립보드를 열지 못했어요: {e}"))?;
+    let mut cb = arboard::Clipboard::new().map_err(|e| crate::tr!("클립보드를 열지 못했어요: {e}", "Couldn't open the clipboard: {e}"))?;
     let saved = save_clipboard(&mut cb);
     if secret {
         use arboard::SetExtWindows;
@@ -90,7 +90,7 @@ fn paste_text(text: &str, secret: bool) -> Result<(), String> {
     } else {
         cb.set_text(text.to_string())
     }
-    .map_err(|e| format!("클립보드에 넣지 못했어요: {e}"))?;
+    .map_err(|e| crate::tr!("클립보드에 넣지 못했어요: {e}", "Couldn't put it on the clipboard: {e}"))?;
     thread::sleep(Duration::from_millis(30));
     let result = send_keys("ctrl+v");
     thread::sleep(Duration::from_millis(PASTE_SETTLE_MS));
@@ -174,9 +174,9 @@ fn prepare_input(from_hotkey: bool, targets: &[String]) -> Result<(), String> {
 fn focus(exes: &[String]) -> Result<(), String> {
     let names = exes.join(", ");
     winutil::focus_app(exes).map_err(|e| match (e, exes.len()) {
-        (winutil::FocusError::NotRunning, 1) => format!("'{names}' 프로그램이 실행 중이 아닙니다"),
-        (winutil::FocusError::NotRunning, _) => format!("연결된 프로그램({names}) 중 실행 중인 것이 없습니다"),
-        (winutil::FocusError::Failed, _) => format!("'{names}' 창을 앞으로 가져오지 못했습니다"),
+        (winutil::FocusError::NotRunning, 1) => crate::tr!("'{names}' 프로그램이 실행 중이 아닙니다", "'{names}' isn't running"),
+        (winutil::FocusError::NotRunning, _) => crate::tr!("연결된 프로그램({names}) 중 실행 중인 것이 없습니다", "None of the linked programs ({names}) are running"),
+        (winutil::FocusError::Failed, _) => crate::tr!("'{names}' 창을 앞으로 가져오지 못했습니다", "Couldn't bring the '{names}' window to the front"),
     })
 }
 
@@ -223,8 +223,8 @@ pub fn activate_or_launch(app: &AppHandle, apps: &[String], launch_path: &str) -
     let path = match launch_path.trim() {
         // 경로가 비면 연결된 프로그램 순서대로 설치 위치를 찾아 처음 찾은 것을 실행
         "" => apps.iter().find_map(|exe| crate::apppath::resolve(exe)).ok_or_else(|| {
-            format!(
-                "'{}' 실행 파일을 찾지 못했어요. 편집 → 폴더 선택 → '폴더를 누르면 실행할 프로그램'에 경로를 넣어 주세요",
+            crate::tr!(
+                "'{}' 실행 파일을 찾지 못했어요. 편집 → 폴더 선택 → '폴더를 누르면 실행할 프로그램'에 경로를 넣어 주세요", "Couldn't find '{}'. In Edit, select the folder and enter its path under 'Program to open when the folder is pressed'",
                 apps.join(", ")
             )
         })?,
@@ -245,7 +245,7 @@ const ERROR_ELEVATION_REQUIRED: i32 = 740;
 fn launch(app: &AppHandle, target: &str, args: &str) -> Result<(), String> {
     let target = target.trim().trim_matches('"');
     if target.is_empty() {
-        return Err("실행할 대상이 비어 있습니다".into());
+        return Err(crate::i18n::l("실행할 대상이 비어 있습니다", "Nothing to open").into());
     }
     // 이름만 적은 경우(StarCraft.exe) 아이콘을 가져올 때처럼 설치 위치를 찾아서 실행한다
     let resolved: Option<String> = if std::path::Path::new(target).exists() {
@@ -260,21 +260,21 @@ fn launch(app: &AppHandle, target: &str, args: &str) -> Result<(), String> {
         Some(path) if path.to_lowercase().ends_with(".exe") => run_exe(app, &path, args),
         // 바로가기·문서·폴더는 Windows 연결 프로그램으로 (바로가기의 작업 폴더 설정도 그대로 적용됨)
         Some(path) if args.trim().is_empty() => {
-            app.opener().open_path(path, None::<&str>).map_err(|e| format!("열기 실패: {e}"))
+            app.opener().open_path(path, None::<&str>).map_err(|e| crate::tr!("열기 실패: {e}", "Couldn't open it: {e}"))
         }
-        Some(path) => Command::new(&path).raw_arg(args).spawn().map(|_| ()).map_err(|e| format!("실행 실패: {e}")),
+        Some(path) => Command::new(&path).raw_arg(args).spawn().map(|_| ()).map_err(|e| crate::tr!("실행 실패: {e}", "Couldn't start it: {e}")),
         // ms-settings:, battlenet:// 같은 주소나 PATH 에 있는 명령은 Windows 에 맡긴다
         None if args.trim().is_empty() => Command::new("cmd")
             .args(["/C", "start", "", target])
             .creation_flags(CREATE_NO_WINDOW)
             .spawn()
             .map(|_| ())
-            .map_err(|e| format!("실행 실패: {e}")),
+            .map_err(|e| crate::tr!("실행 실패: {e}", "Couldn't start it: {e}")),
         None => Command::new(target)
             .raw_arg(args)
             .spawn()
             .map(|_| ())
-            .map_err(|_| format!("'{target}' 을(를) 찾지 못했어요. 전체 경로를 넣어 주세요")),
+            .map_err(|_| crate::tr!("'{target}' 을(를) 찾지 못했어요. 전체 경로를 넣어 주세요", "Couldn't find '{target}'. Please enter the full path")),
     }
 }
 
@@ -289,16 +289,16 @@ fn looks_like_program_name(t: &str) -> bool {
 fn open_url(app: &AppHandle, url: &str, browser: &str) -> Result<(), String> {
     let url = url.trim();
     if url.is_empty() {
-        return Err("열 주소가 비어 있습니다".into());
+        return Err(crate::i18n::l("열 주소가 비어 있습니다", "No address to open").into());
     }
     let browser = browser.trim().trim_matches('"');
     if browser.is_empty() {
-        return app.opener().open_url(url, None::<&str>).map_err(|e| format!("URL 열기 실패: {e}"));
+        return app.opener().open_url(url, None::<&str>).map_err(|e| crate::tr!("URL 열기 실패: {e}", "Couldn't open the URL: {e}"));
     }
     let path = if std::path::Path::new(browser).exists() {
         browser.to_string()
     } else {
-        crate::apppath::resolve(browser).ok_or_else(|| format!("{browser} 를 찾을 수 없어요. 브라우저가 설치되어 있는지 확인해 주세요"))?
+        crate::apppath::resolve(browser).ok_or_else(|| crate::tr!("{browser} 를 찾을 수 없어요. 브라우저가 설치되어 있는지 확인해 주세요", "Couldn't find {browser}. Check that the browser is installed"))?
     };
     // 주소에 공백·따옴표가 있어도 한 덩어리로 넘긴다
     let arg = format!("\"{}\"", url.replace('"', "%22"));
@@ -316,14 +316,14 @@ fn run_exe(app: &AppHandle, path: &str, args: &str) -> Result<(), String> {
     match cmd.spawn() {
         Ok(_) => Ok(()),
         Err(e) if e.raw_os_error() == Some(ERROR_ELEVATION_REQUIRED) && args.trim().is_empty() => {
-            app.opener().open_path(path, None::<&str>).map_err(|e| format!("실행 실패: {e}"))
+            app.opener().open_path(path, None::<&str>).map_err(|e| crate::tr!("실행 실패: {e}", "Couldn't start it: {e}"))
         }
-        Err(e) => Err(format!("실행 실패: {e}")),
+        Err(e) => Err(crate::tr!("실행 실패: {e}", "Couldn't start it: {e}")),
     }
 }
 
 fn new_enigo() -> Result<Enigo, String> {
-    Enigo::new(&Settings::default()).map_err(|e| format!("입력 장치 초기화 실패: {e}"))
+    Enigo::new(&Settings::default()).map_err(|e| crate::tr!("입력 장치 초기화 실패: {e}", "Couldn't set up input: {e}"))
 }
 
 // ---------------- 휴대폰 트랙패드·키보드 ----------------
@@ -334,7 +334,7 @@ pub fn mouse_move(dx: i32, dy: i32) -> Result<(), String> {
     if DRAGGING.load(std::sync::atomic::Ordering::SeqCst) {
         *DRAG_SEEN.lock().unwrap() = Some(std::time::Instant::now());
     }
-    new_enigo()?.move_mouse(dx, dy, Coordinate::Rel).map_err(|e| format!("마우스 이동 실패: {e}"))
+    new_enigo()?.move_mouse(dx, dy, Coordinate::Rel).map_err(|e| crate::tr!("마우스 이동 실패: {e}", "Couldn't move the mouse: {e}"))
 }
 
 // ---------------- 휴대폰 트랙패드 끌어 놓기 ----------------
@@ -353,7 +353,7 @@ pub fn mouse_drag(on: bool) -> Result<(), String> {
         return Ok(()); // 이미 그 상태
     }
     let dir = if on { Direction::Press } else { Direction::Release };
-    new_enigo()?.button(Button::Left, dir).map_err(|e| format!("끌기 실패: {e}"))?;
+    new_enigo()?.button(Button::Left, dir).map_err(|e| crate::tr!("끌기 실패: {e}", "Couldn't drag: {e}"))?;
     if on {
         *DRAG_SEEN.lock().unwrap() = Some(std::time::Instant::now());
         start_drag_watchdog();
@@ -385,7 +385,7 @@ pub fn mouse_click(button: &str) -> Result<(), String> {
         _ => (Button::Left, 1),
     };
     for _ in 0..times {
-        e.button(b, Direction::Click).map_err(|e| format!("클릭 실패: {e}"))?;
+        e.button(b, Direction::Click).map_err(|e| crate::tr!("클릭 실패: {e}", "Couldn't click: {e}"))?;
     }
     Ok(())
 }
@@ -393,7 +393,7 @@ pub fn mouse_click(button: &str) -> Result<(), String> {
 /// 휠 굴리기 (양수 = 아래로)
 pub fn mouse_scroll(dy: i32) -> Result<(), String> {
     use enigo::{Axis, Mouse};
-    new_enigo()?.scroll(dy, Axis::Vertical).map_err(|e| format!("스크롤 실패: {e}"))
+    new_enigo()?.scroll(dy, Axis::Vertical).map_err(|e| crate::tr!("스크롤 실패: {e}", "Couldn't scroll: {e}"))
 }
 
 /// 휴대폰 키보드로 친 글을 지금 앞에 있는 창에 붙여넣는다 (한글도 그대로)
@@ -416,7 +416,7 @@ pub fn send_keys(spec: &str) -> Result<(), String> {
             continue;
         }
         let (last, mods) = keys.split_last().unwrap();
-        let err = |e| format!("키 입력 실패: {e}");
+        let err = |e| crate::tr!("키 입력 실패: {e}", "Couldn't send the keys: {e}");
         for k in mods {
             enigo.key(*k, Direction::Press).map_err(err)?;
         }
@@ -493,7 +493,7 @@ fn parse_key(name: &str) -> Result<Key, String> {
             let mut chars = n.chars();
             match (chars.next(), chars.next()) {
                 (Some(c), None) => Key::Unicode(c),
-                _ => return Err(format!("알 수 없는 키 이름: {name}")),
+                _ => return Err(crate::tr!("알 수 없는 키 이름: {name}", "Unknown key name: {name}")),
             }
         }
     };

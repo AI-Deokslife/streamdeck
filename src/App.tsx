@@ -6,7 +6,7 @@ import { ButtonEditor, SettingsEditor } from "./Editor";
 import { prettyHotkey } from "./HotkeyInput";
 import { firstImage, imageToDataUrl } from "./image";
 import { IconPatch, allButtons, canAutoIcon, fetchIcon, iconSource } from "./icons";
-import { AppPreset, presetFolder } from "./presets";
+import { AppPreset, presetFolder, pt } from "./presets";
 import {
   Path,
   buttonsAt,
@@ -21,6 +21,7 @@ import {
   updateById,
 } from "./tree";
 import { ChangeEntry, changesSince } from "./changelog";
+import { L, setLang } from "./i18n";
 import { getVersion } from "@tauri-apps/api/app";
 import { AppFocus, Config, DeckButton, STYLE_THEMES, newButton } from "./types";
 import { WIDGET_TYPES, WidgetState, formatDate, widgetFace } from "./widgets";
@@ -185,6 +186,8 @@ export default function App() {
   }, [config, draft, editing]);
 
   const view = editing && draft ? draft : config;
+  // 화면 언어: 설정 창에서 바꾸는 즉시 보이게 (편집 중이면 draft 기준)
+  setLang(view?.language);
   const current = view ? buttonsAt(view.buttons, path) : null;
 
   // 위젯 버튼이 하나라도 보이면 1초마다 값 갱신
@@ -239,18 +242,18 @@ export default function App() {
       setDropOver(false);
       const files = Array.from(e.dataTransfer?.files ?? []).filter((f) => f.size > 0 || f.type);
       if (!files.length) {
-        showToast("폴더는 보낼 수 없어요. 파일을 끌어다 놓아 주세요");
+        showToast(L("폴더는 보낼 수 없어요. 파일을 끌어다 놓아 주세요", "Folders can't be sent. Drop files instead"));
         return;
       }
       const st = await invoke<{ enabled: boolean }>("remote_status").catch(() => null);
       if (!st?.enabled) {
-        showToast("휴대폰으로 보내려면 먼저 설정에서 '휴대폰 리모컨'을 켜 주세요");
+        showToast(L("휴대폰으로 보내려면 먼저 설정에서 '휴대폰 리모컨'을 켜 주세요", "To send to your phone, first turn on 'Phone remote' in Settings"));
         return;
       }
       let ok = 0;
       for (const f of files) {
         if (f.size > 300 * 1024 * 1024) {
-          showToast(`'${f.name}'은(는) 너무 커요 (한 번에 최대 300MB)`);
+          showToast(L(`'${f.name}'은(는) 너무 커요 (한 번에 최대 300MB)`, `'${f.name}' is too large (300 MB max)`));
           continue;
         }
         try {
@@ -261,7 +264,15 @@ export default function App() {
           showToast(String(err));
         }
       }
-      if (ok) showToast(`📤 ${ok === 1 ? `'${files[0].name}'` : `${ok}개`}를 휴대폰으로 보낼게요 — 휴대폰 리모컨 위쪽 📥에서 받으세요`, "info", 5000);
+      if (ok)
+        showToast(
+          L(
+            `📤 ${ok === 1 ? `'${files[0].name}'` : `${ok}개`}를 휴대폰으로 보낼게요 — 휴대폰 리모컨 위쪽 📥에서 받으세요`,
+            `📤 ${ok === 1 ? `'${files[0].name}'` : `${ok} files`} ready for your phone — tap 📥 at the top of the phone remote`,
+          ),
+          "info",
+          5000,
+        );
     };
     window.addEventListener("dragenter", enter);
     window.addEventListener("dragover", over);
@@ -285,13 +296,13 @@ export default function App() {
         const { name, clipKind, clipCount } = e.payload;
         const clip =
           clipKind === "image"
-            ? "\n클립보드에도 넣었어요 — Ctrl+V로 붙여 넣으세요"
+            ? L("\n클립보드에도 넣었어요 — Ctrl+V로 붙여 넣으세요", "\nAlso copied to the clipboard — paste with Ctrl+V")
             : clipKind === "files"
-              ? `\n클립보드에 ${clipCount}개 모두 넣었어요 — 한글·메신저에 Ctrl+V (카톡은 아래 '한 장씩')`
+              ? L(`\n클립보드에 ${clipCount}개 모두 넣었어요 — 한글·메신저에 Ctrl+V (카톡은 아래 '한 장씩')`, `\nAll ${clipCount} copied to the clipboard — paste with Ctrl+V (use 'One by one' below for apps that take one)`)
               : "";
-        showToast(`📥 '${name}' 받았어요` + clip, "info", 5000);
+        showToast(L(`📥 '${name}' 받았어요`, `📥 Received '${name}'`) + clip, "info", 5000);
       }),
-      listen<string>("outbox-taken", (e) => showToast(`📱 휴대폰이 '${e.payload}'를 받았어요`, "info", 3500)),
+      listen<string>("outbox-taken", (e) => showToast(L(`📱 휴대폰이 '${e.payload}'를 받았어요`, `📱 Your phone received '${e.payload}'`), "info", 3500)),
       listen<{ got: number; total: number | null }>("update-progress", (e) => setUpdating(e.payload)),
       listen<ClipQueue>("clip-queue", (e) => setClipQ(e.payload.mode === "none" ? null : e.payload)),
     ];
@@ -314,7 +325,7 @@ export default function App() {
   useEffect(() => {
     const un = listen<string>("timer-done", (e) => {
       const b = configRef.current && allButtons(configRef.current.buttons).find((x) => x.id === e.payload);
-      showToast(`⏰ ${b?.label || "타이머"} 끝났어요!`, "info", 8000);
+      showToast(L(`⏰ ${b?.label || "타이머"} 끝났어요!`, `⏰ ${b?.label || "Timer"} is done!`), "info", 8000);
       invoke<WidgetState>("get_widgets").then(setWidgets).catch(() => {});
     });
     return () => {
@@ -364,8 +375,9 @@ export default function App() {
   }, [theme]);
 
   /** 배민 스타일 테마에서는 말투도 재치 있게 바꾼다: t(기본 문구, 배민 문구) */
+  // 영어일 때는 en 문구 (재치 있는 말투는 한국어에만)
   const fun = theme === "baemin";
-  const t = (plain: string, funny: string) => (fun ? funny : plain);
+  const t = (plain: string, funny: string, en: string) => L(fun ? funny : plain, en);
 
   // 폴더가 삭제됐거나 편집 취소로 사라지면 처음 화면으로
   useEffect(() => {
@@ -493,7 +505,7 @@ export default function App() {
     invoke("set_window_glass", { blur: glassBlur }).catch(() => {});
   }, [glassBlur]);
 
-  if (!config || !view) return <div className="loading">불러오는 중…</div>;
+  if (!config || !view) return <div className="loading">{L("불러오는 중…", "Loading…")}</div>;
 
   const buttons = current ?? view.buttons;
   const selected = editing ? buttons.find((b) => b.id === selectedId) ?? null : null;
@@ -517,14 +529,14 @@ export default function App() {
     const to = redo ? h.past : h.future;
     const next = from.pop();
     if (!next || !draft) {
-      showToast(redo ? "다시 실행할 게 없어요" : "더 되돌릴 게 없어요", "info", 1500);
+      showToast(redo ? L("다시 실행할 게 없어요", "Nothing to redo") : L("더 되돌릴 게 없어요", "Nothing to undo"), "info", 1500);
       return;
     }
     to.push(draft);
     h.skip = true;
     h.lastAt = 0;
     setDraft(next);
-    showToast(redo ? "다시 실행했어요" : "되돌렸어요 (다시 실행: Ctrl+Y)", "info", 1500);
+    showToast(redo ? L("다시 실행했어요", "Redone") : L("되돌렸어요 (다시 실행: Ctrl+Y)", "Undone (redo: Ctrl+Y)"), "info", 1500);
   }
 
   editKeys.current = (e) => {
@@ -598,8 +610,8 @@ export default function App() {
       if (launch || apps.length) {
         invoke<"focused" | "launched" | "starting">("activate_app", { apps, launch })
           .then((r) => {
-            if (r === "launched") showToast(t(`${b.label} 실행 중…`, `${b.label} 출동! 🚀`), "info", 2500);
-            if (r === "starting") showToast(`${b.label}이(가) 아직 뜨는 중이에요. 잠시만 기다려 주세요`, "info", 2500);
+            if (r === "launched") showToast(t(`${b.label} 실행 중…`, `${b.label} 출동! 🚀`, `Starting ${b.label}…`), "info", 2500);
+            if (r === "starting") showToast(L(`${b.label}이(가) 아직 뜨는 중이에요. 잠시만 기다려 주세요`, `${b.label} is still starting. Please wait a moment`), "info", 2500);
           })
           .catch((e) => showToast(String(e), "error", 8000));
       }
@@ -621,7 +633,7 @@ export default function App() {
         setConfig(draft);
         configRef.current = draft;
         if (warnings.length) showToast(warnings.join("\n"));
-        else showToast(t("저장했어요", "저장 완료! 오늘도 한 건 했네요 😎"), "info");
+        else showToast(t("저장했어요", "저장 완료! 오늘도 한 건 했네요 😎", "Saved"), "info");
       } catch (e) {
         showToast(String(e));
         return;
@@ -658,11 +670,14 @@ export default function App() {
     // 연결 프로그램이 없는 프리셋(유튜브·Windows 기본)은 설치 위치를 찾을 필요가 없다
     const general = p.apps.length === 0;
     const base = general
-      ? `'${p.name}' 폴더를 만들었어요.`
+      ? L(`'${pt(p.name)}' 폴더를 만들었어요.`, `Created the '${pt(p.name)}' folder.`)
       : launch
-        ? `'${p.name}' 폴더를 만들었어요. 누르면 ${p.name}이(가) 실행돼요.`
-        : `'${p.name}' 폴더를 만들었어요. 설치 위치를 못 찾았으니 '폴더를 누르면 실행할 프로그램'에 경로를 넣어 주세요.`;
-    showToast(p.note ? `${base}\n${p.note}` : base, general || launch ? "info" : "error", p.note ? 9000 : 5000);
+        ? L(`'${pt(p.name)}' 폴더를 만들었어요. 누르면 ${pt(p.name)}이(가) 실행돼요.`, `Created the '${pt(p.name)}' folder. Pressing it opens ${pt(p.name)}.`)
+        : L(
+            `'${pt(p.name)}' 폴더를 만들었어요. 설치 위치를 못 찾았으니 '폴더를 누르면 실행할 프로그램'에 경로를 넣어 주세요.`,
+            `Created the '${pt(p.name)}' folder. Couldn't find where it's installed, so add its path under 'Program to open when the folder is pressed'.`,
+          );
+    showToast(p.note ? `${base}\n${pt(p.note)}` : base, general || launch ? "info" : "error", p.note ? 9000 : 5000);
   }
 
   /** 현재 폴더의 버튼 목록을 바꾼다 */
@@ -684,10 +699,10 @@ export default function App() {
     if (!draft) return;
     const targets = allButtons(draft.buttons).filter((b) => canAutoIcon(b) && iconSource(b.action));
     if (!targets.length) {
-      showToast("아이콘을 넣을 버튼이 없어요 (프로그램 실행·폴더·웹사이트 버튼만, 직접 넣은 이미지는 제외)", "info", 4000);
+      showToast(L("아이콘을 넣을 버튼이 없어요 (프로그램 실행·폴더·웹사이트 버튼만, 직접 넣은 이미지는 제외)", "No buttons need icons (only program, folder and website buttons without your own image)"), "info", 4000);
       return;
     }
-    showToast(`아이콘 가져오는 중… (${targets.length}개)`, "info", 30000);
+    showToast(L(`아이콘 가져오는 중… (${targets.length}개)`, `Fetching icons… (${targets.length})`), "info", 30000);
     let ok = 0;
     const queue = [...targets];
     // 사이트 아이콘은 네트워크라 몇 개씩 동시에
@@ -706,7 +721,14 @@ export default function App() {
       }),
     );
     const fail = targets.length - ok;
-    showToast(`아이콘 ${ok}개를 넣었어요${fail ? ` · ${fail}개는 찾지 못했어요` : ""}. 확인 후 '완료'를 누르세요`, "info", 5000);
+    showToast(
+      L(
+        `아이콘 ${ok}개를 넣었어요${fail ? ` · ${fail}개는 찾지 못했어요` : ""}. 확인 후 닫으면 저장돼요`,
+        `Added ${ok} icons${fail ? ` · ${fail} not found` : ""}. They're saved when you close`,
+      ),
+      "info",
+      5000,
+    );
   }
 
   function addButton() {
@@ -718,7 +740,7 @@ export default function App() {
   /** 바로 옆에 복사본 만들기 (폴더면 안의 버튼까지) */
   function duplicateButton(b: DeckButton) {
     const copy = cloneWithNewIds(b);
-    copy.label = b.label ? `${b.label} 복사본` : "";
+    copy.label = b.label ? L(`${b.label} 복사본`, `${b.label} copy`) : "";
     editHere((list) => {
       const i = list.findIndex((x) => x.id === b.id);
       const next = [...list];
@@ -730,7 +752,7 @@ export default function App() {
 
   function copyButton(b: DeckButton) {
     setCopied(structuredClone(b));
-    showToast(`'${b.label}'을(를) 복사했어요. 다른 폴더에서 '붙여넣기' 칸이나 Ctrl+V로 넣으세요`, "info", 3000);
+    showToast(L(`'${b.label}'을(를) 복사했어요. 다른 폴더에서 '붙여넣기' 칸이나 Ctrl+V로 넣으세요`, `Copied '${b.label}'. Paste it in another folder with the 'Paste' tile or Ctrl+V`), "info", 3000);
   }
 
   function pasteButton() {
@@ -743,7 +765,7 @@ export default function App() {
   function deleteButton(b: DeckButton) {
     if (b.action.type === "folder" && b.action.buttons.length > 0) {
       const n = countDeep(b.action.buttons);
-      if (!window.confirm(`'${b.label}' 폴더와 안의 버튼 ${n}개를 모두 삭제할까요?`)) return;
+      if (!window.confirm(L(`'${b.label}' 폴더와 안의 버튼 ${n}개를 모두 삭제할까요?`, `Delete the '${b.label}' folder and the ${n} buttons inside?`))) return;
     }
     editHere((list) => list.filter((x) => x.id !== b.id));
     setSelectedId(null);
@@ -757,7 +779,7 @@ export default function App() {
       return { ...d, buttons: updateAt(removed, to, (list) => [...list, b]) };
     });
     setSelectedId(null);
-    showToast(`'${b.label}'을(를) 옮겼어요`, "info", 2000);
+    showToast(L(`'${b.label}'을(를) 옮겼어요`, `Moved '${b.label}'`), "info", 2000);
   }
 
   function reorder(fromId: string, toId: string) {
@@ -789,34 +811,36 @@ export default function App() {
         <div className="nav-side left" data-tauri-drag-region>
           {editing ? (
             <button className="nav-btn" onClick={() => finishEdit(false)}>
-              {t("취소", "안 할래요")}
+              {t("취소", "안 할래요", "Cancel")}
             </button>
           ) : (
             path.length > 0 && (
-              <button className="nav-back" onClick={() => goTo(path.length - 1)} title="상위 폴더로">
+              <button className="nav-back" onClick={() => goTo(path.length - 1)} title={L("상위 폴더로", "Up one folder")}>
                 <span className="chev">‹</span>
-                {crumbs.length > 1 ? crumbs[crumbs.length - 2] : "홈"}
+                {crumbs.length > 1 ? crumbs[crumbs.length - 2] : L("홈", "Home")}
               </button>
             )
           )}
         </div>
         <div className="nav-title" data-tauri-drag-region>
           <span className="nav-title-text" data-tauri-drag-region>
-            {path.length > 0 ? crumbs[crumbs.length - 1] : editing ? t("편집", "꾸미는 중") : "QuickDeck"}
+            {path.length > 0 ? crumbs[crumbs.length - 1] : editing ? t("편집", "꾸미는 중", "Edit") : "QuickDeck"}
           </span>
           <span className="nav-subtitle" data-tauri-drag-region>
             {editing ? (
-              <span title="편집하는 동안은 프로그램별 자동 전환이 멈춰요">{t("자동 전환 일시정지", "자동 전환은 잠깐 쉬는 중")}</span>
+              <span title={L("편집하는 동안은 프로그램별 자동 전환이 멈춰요", "Switching folders by program is paused while editing")}>
+                {t("자동 전환 일시정지", "자동 전환은 잠깐 쉬는 중", "Auto-switch paused")}
+              </span>
             ) : autoApp ? (
-              <span className="auto-pill" title={`${autoApp}에 연결된 폴더 — 다른 프로그램으로 가면 돌아가요`}>
+              <span className="auto-pill" title={L(`${autoApp}에 연결된 폴더 — 다른 프로그램으로 가면 돌아가요`, `Folder linked to ${autoApp} — goes back when you switch programs`)}>
                 ● {autoApp.replace(/\.exe$/i, "")}
               </span>
             ) : path.length > 1 ? (
               <button className="nav-home" onClick={() => goTo(0)}>
-                홈으로
+                {L("홈으로", "Home")}
               </button>
             ) : (
-              t(prettyHotkey(config.toggleHotkey), `${prettyHotkey(config.toggleHotkey)} 누르면 짠!`)
+              t(prettyHotkey(config.toggleHotkey), `${prettyHotkey(config.toggleHotkey)} 누르면 짠!`, prettyHotkey(config.toggleHotkey))
             )}
           </span>
         </div>
@@ -824,18 +848,18 @@ export default function App() {
           {editing ? (
             <>
               <button className="nav-btn bold" onClick={() => finishEdit(true)}>
-                {t("완료", "다 했어요")}
+                {t("완료", "다 했어요", "Done")}
               </button>
             </>
           ) : (
             <>
-              <button className="nav-btn" title="버튼 편집" onClick={() => startEdit(config)}>
-                편집
+              <button className="nav-btn" title={L("버튼 편집", "Edit buttons")} onClick={() => startEdit(config)}>
+                {L("편집", "Edit")}
               </button>
               <button
                 className="nav-icon gear"
-                title="설정 (화면 테마, 칸 수, 프리셋, 휴대폰 리모컨, 백업)"
-                aria-label="설정"
+                title={L("설정 (화면 테마, 칸 수, 프리셋, 휴대폰 리모컨, 백업)", "Settings (theme, columns, presets, phone remote, backup)")}
+                aria-label={L("설정", "Settings")}
                 onClick={openSettings}
               >
                 <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
@@ -845,7 +869,7 @@ export default function App() {
                   />
                 </svg>
               </button>
-              <button className="nav-icon" title="숨기기 (트레이에 남아 있어요)" onClick={() => invoke("hide_window")}>
+              <button className="nav-icon" title={L("숨기기 (트레이에 남아 있어요)", "Hide (stays in the tray)")} onClick={() => invoke("hide_window")}>
                 <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
                   <path d="M2 6h8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
                 </svg>
@@ -869,7 +893,7 @@ export default function App() {
           <button
             className="tile back"
             onClick={() => goTo(path.length - 1)}
-            title={editing ? "상위 폴더로 (버튼을 여기로 끌어 놓으면 상위 폴더로 옮겨져요)" : "상위 폴더로"}
+            title={editing ? L("상위 폴더로 (버튼을 여기로 끌어 놓으면 상위 폴더로 옮겨져요)", "Up one folder (drop a button here to move it up)") : L("상위 폴더로", "Up one folder")}
             onDragOver={(e) => editing && e.preventDefault()}
             onDrop={() => {
               const b = buttons.find((x) => x.id === dragId.current);
@@ -879,7 +903,7 @@ export default function App() {
             <span className="app-icon glass">
               <span className="glyph chevron">‹</span>
             </span>
-            <span className="tile-label">{t("뒤로", "돌아가기")}</span>
+            <span className="tile-label">{t("뒤로", "돌아가기", "Back")}</span>
           </button>
         )}
         {buttons.map((b) => {
@@ -931,7 +955,7 @@ export default function App() {
                 <span
                   className="del-badge"
                   role="button"
-                  title="삭제"
+                  title={L("삭제", "Delete")}
                   onClick={(e) => {
                     e.stopPropagation();
                     deleteButton(b);
@@ -946,26 +970,26 @@ export default function App() {
           );
         })}
         {editing && (
-          <button className="tile add" onClick={addButton} title="이 화면에 버튼 추가">
+          <button className="tile add" onClick={addButton} title={L("이 화면에 버튼 추가", "Add a button here")}>
             <span className="app-icon dashed">
               <span className="glyph plus">+</span>
             </span>
-            <span className="tile-label">{t("추가", "하나 더!")}</span>
+            <span className="tile-label">{t("추가", "하나 더!", "Add")}</span>
           </button>
         )}
         {editing && copied && (
-          <button className="tile add" onClick={pasteButton} title={`'${copied.label}' 붙여넣기 (Ctrl+V)`}>
+          <button className="tile add" onClick={pasteButton} title={L(`'${copied.label}' 붙여넣기 (Ctrl+V)`, `Paste '${copied.label}' (Ctrl+V)`)}>
             <span className="app-icon dashed">
               <span className="glyph">📋</span>
             </span>
-            <span className="tile-label">붙여넣기</span>
+            <span className="tile-label">{L("붙여넣기", "Paste")}</span>
           </button>
         )}
       </main>
 
       {editing && (
         <p className="edit-hint">
-          버튼을 누르면 편집 창이 열려요 · 끌어서 순서 바꾸기 · 폴더는 더블클릭하면 안으로
+          {L("버튼을 누르면 편집 창이 열려요 · 끌어서 순서 바꾸기 · 폴더는 더블클릭하면 안으로", "Click a button to edit it · drag to reorder · double-click a folder to open it")}
         </p>
       )}
 
@@ -977,28 +1001,28 @@ export default function App() {
             if (e.target === e.currentTarget) closeModal();
           }}
         >
-          <section className="modal" role="dialog" aria-modal="true" aria-label={selected ? "버튼 편집" : "설정"}>
+          <section className="modal" role="dialog" aria-modal="true" aria-label={selected ? L("버튼 편집", "Edit button") : L("설정", "Settings")}>
             <header className="modal-head">
               <span className="modal-title">
                 {selected ? (
                   <>
-                    <span className="modal-kicker">버튼 편집</span>
-                    {selected.label || "이름 없는 버튼"}
+                    <span className="modal-kicker">{L("버튼 편집", "Edit button")}</span>
+                    {selected.label || L("이름 없는 버튼", "Untitled button")}
                   </>
                 ) : (
                   <>
-                    <span className="modal-kicker">바꾼 것은 닫을 때 저장돼요</span>
-                    설정
+                    <span className="modal-kicker">{L("바꾼 것은 닫을 때 저장돼요", "Changes are saved when you close")}</span>
+                    {L("설정", "Settings")}
                   </>
                 )}
               </span>
               {settingsOnly && (
-                <button type="button" className="modal-close ghost" onClick={() => finishEdit(false)} title="바꾼 것을 저장하지 않고 닫기">
-                  취소
+                <button type="button" className="modal-close ghost" onClick={() => finishEdit(false)} title={L("바꾼 것을 저장하지 않고 닫기", "Close without saving changes")}>
+                  {L("취소", "Cancel")}
                 </button>
               )}
-              <button type="button" className="modal-close" onClick={closeModal} title="닫기 (Esc)">
-                닫기
+              <button type="button" className="modal-close" onClick={closeModal} title={L("닫기 (Esc)", "Close (Esc)")}>
+                {L("닫기", "Close")}
               </button>
             </header>
             <div className="modal-body">
@@ -1039,36 +1063,36 @@ export default function App() {
       )}
 
       {clipQ && clipQ.total > 1 && !editing && !update && (
-        <div className="clip-pill" role="group" aria-label="받은 사진 붙여 넣기">
+        <div className="clip-pill" role="group" aria-label={L("받은 사진 붙여 넣기", "Paste received photos")}>
           <span className="grow">
             📋{" "}
             {clipQ.mode === "all" ? (
               <>
-                받은 사진 <b>{clipQ.total}장 모두</b> 클립보드에
+                {L(<>받은 사진 <b>{clipQ.total}장 모두</b> 클립보드에</>, <>All <b>{clipQ.total} photos</b> on the clipboard</>)}
               </>
             ) : (
               <>
-                한 장씩 <b>{clipQ.index}</b>/{clipQ.total}
+                {L("한 장씩", "One by one")} <b>{clipQ.index}</b>/{clipQ.total}
               </>
             )}
           </span>
-          <button className="small ghost" disabled={clipQ.mode === "all" || clipQ.index <= 1} onClick={() => clipStep(-1)} title="이전 사진">
+          <button className="small ghost" disabled={clipQ.mode === "all" || clipQ.index <= 1} onClick={() => clipStep(-1)} title={L("이전 사진", "Previous photo")}>
             ◀
           </button>
           <button
             className="small primary"
             disabled={clipQ.mode === "one" && clipQ.index >= clipQ.total}
             onClick={() => clipStep(1)}
-            title="카카오톡처럼 한 장씩만 붙는 곳에: 다음 사진을 클립보드에"
+            title={L("카카오톡처럼 한 장씩만 붙는 곳에: 다음 사진을 클립보드에", "For apps that take one photo at a time: put the next photo on the clipboard")}
           >
-            {clipQ.mode === "all" ? "한 장씩" : "다음 ▶"}
+            {clipQ.mode === "all" ? L("한 장씩", "One by one") : L("다음 ▶", "Next ▶")}
           </button>
           {clipQ.mode === "one" && (
-            <button className="small ghost" onClick={() => clipStep(0)} title="다시 모든 사진을 클립보드에">
-              모두
+            <button className="small ghost" onClick={() => clipStep(0)} title={L("다시 모든 사진을 클립보드에", "Put all photos on the clipboard again")}>
+              {L("모두", "All")}
             </button>
           )}
-          <button className="small ghost" onClick={() => setClipQ(null)} title="닫기 (클립보드는 그대로)">
+          <button className="small ghost" onClick={() => setClipQ(null)} title={L("닫기 (클립보드는 그대로)", "Close (clipboard stays as is)")}>
             ✕
           </button>
         </div>
@@ -1079,18 +1103,18 @@ export default function App() {
           {updating ? (
             <>
               <span className="grow">
-                내려받는 중…{" "}
+                {L("내려받는 중…", "Downloading…")}{" "}
                 {updating.total ? `${Math.round((updating.got / updating.total) * 100)}%` : `${(updating.got / 1048576).toFixed(1)}MB`}
               </span>
             </>
           ) : (
             <>
               <span className="grow" title={update.notes || undefined}>
-                🎉 새 버전 <b>v{update.version}</b>
+                🎉 {L("새 버전", "New version")} <b>v{update.version}</b>
                 {update.headline && <small className="update-what">{update.headline}</small>}
               </span>
               <button className="update-go" onClick={installUpdate}>
-                지금 업데이트
+                {L("지금 업데이트", "Update now")}
               </button>
               <button
                 className="update-x"
@@ -1098,7 +1122,7 @@ export default function App() {
                   invoke("snooze_update", { version: update.version }).catch(() => {});
                   setUpdate(null);
                 }}
-                title="나중에 (하루 동안 다시 묻지 않아요)"
+                title={L("나중에 (하루 동안 다시 묻지 않아요)", "Later (won't ask again for a day)")}
               >
                 ✕
               </button>
@@ -1110,8 +1134,8 @@ export default function App() {
       {dropOver && (
         <div className="drop-send">
           <div>
-            📤 놓으면 휴대폰으로 보내요
-            <small>휴대폰 리모컨 위쪽 📥에서 받아요</small>
+            {L("📤 놓으면 휴대폰으로 보내요", "📤 Drop to send to your phone")}
+            <small>{L("휴대폰 리모컨 위쪽 📥에서 받아요", "Pick it up from 📥 at the top of the phone remote")}</small>
           </div>
         </div>
       )}
@@ -1123,11 +1147,11 @@ export default function App() {
             if (e.target === e.currentTarget) setWhatsNew(null);
           }}
         >
-          <section className="modal whatsnew" role="dialog" aria-modal="true" aria-label="새로 바뀐 점">
+          <section className="modal whatsnew" role="dialog" aria-modal="true" aria-label={L("새로 바뀐 점", "What's new")}>
             <header className="modal-head">
               <span className="modal-title">
-                <span className="modal-kicker">업데이트 완료</span>
-                🎉 v{whatsNew.version}에서 바뀐 점
+                <span className="modal-kicker">{L("업데이트 완료", "Update complete")}</span>
+                {L(`🎉 v${whatsNew.version}에서 바뀐 점`, `🎉 What's new in v${whatsNew.version}`)}
               </span>
             </header>
             <div className="modal-body whatsnew-body">
@@ -1135,7 +1159,7 @@ export default function App() {
                 <div key={e.version} className="whatsnew-ver">
                   <div className="whatsnew-tag">v{e.version}</div>
                   <ul>
-                    {e.items.map((it, i) => (
+                    {L(e.items, e.en ?? e.items).map((it, i) => (
                       <li key={i}>{it}</li>
                     ))}
                   </ul>
@@ -1144,7 +1168,7 @@ export default function App() {
             </div>
             <footer className="whatsnew-foot">
               <button type="button" className="update-go" autoFocus onClick={() => setWhatsNew(null)}>
-                확인
+                {L("확인", "OK")}
               </button>
             </footer>
           </section>
@@ -1152,7 +1176,7 @@ export default function App() {
       )}
 
       {toast && (
-        <div className={"toast " + toast.kind} onClick={() => setToast(null)} title="클릭해서 닫기">
+        <div className={"toast " + toast.kind} onClick={() => setToast(null)} title={L("클릭해서 닫기", "Click to close")}>
           {toast.text}
         </div>
       )}

@@ -1,10 +1,11 @@
+import { L } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { firstImage, imageToDataUrl } from "./image";
 import { IconPatch, IconSource, canAutoIcon, fetchIcon, iconSource, sourceKey } from "./icons";
 import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 import HotkeyInput from "./HotkeyInput";
-import { APP_PRESETS, AppPreset, PRESET_GROUPS } from "./presets";
+import { APP_PRESETS, AppPreset, PRESET_GROUPS, pt } from "./presets";
 import { FolderOption, Path, countDeep } from "./tree";
 import {
   ACTION_ICONS,
@@ -31,22 +32,22 @@ const COLORS = [
 ];
 
 const KEY_PRESETS: [string, string][] = [
-  ["볼륨 +", "volumeup"],
-  ["볼륨 -", "volumedown"],
-  ["음소거", "mute"],
-  ["재생/정지", "playpause"],
-  ["다음 곡", "next"],
-  ["이전 곡", "prev"],
-  ["복사", "ctrl+c"],
-  ["붙여넣기", "ctrl+v"],
-  ["화면 캡처", "win+shift+s"],
-  ["바탕화면", "win+d"],
+  ["볼륨 +|Volume +", "volumeup"],
+  ["볼륨 -|Volume -", "volumedown"],
+  ["음소거|Mute", "mute"],
+  ["재생/정지|Play/Pause", "playpause"],
+  ["다음 곡|Next track", "next"],
+  ["이전 곡|Previous track", "prev"],
+  ["복사|Copy", "ctrl+c"],
+  ["붙여넣기|Paste", "ctrl+v"],
+  ["화면 캡처|Screenshot", "win+shift+s"],
+  ["바탕화면|Desktop", "win+d"],
 ];
 
 // ---------------- 실행 중인 프로그램 고르기 ----------------
 
 /** [실행 중인 프로그램에서 선택] 버튼 → 목록에서 고르면 onPick */
-function AppPicker({ onPick, label = "실행 중인 프로그램에서 선택" }: { onPick: (a: RunningApp) => void; label?: string }) {
+function AppPicker({ onPick, label = L("실행 중인 프로그램에서 선택", "Pick from running programs") }: { onPick: (a: RunningApp) => void; label?: string }) {
   const [apps, setApps] = useState<RunningApp[] | null>(null);
   if (!apps) {
     return (
@@ -71,7 +72,7 @@ function AppPicker({ onPick, label = "실행 중인 프로그램에서 선택" }
       onBlur={() => setApps(null)}
     >
       <option value="" disabled>
-        {apps.length ? "프로그램을 고르세요" : "열린 창이 없어요"}
+        {apps.length ? L("프로그램을 고르세요", "Choose a program") : L("열린 창이 없어요", "No open windows")}
       </option>
       {apps.map((a) => (
         <option key={a.exe} value={a.exe}>
@@ -108,7 +109,7 @@ function BrowserField({ value, onChange }: { value: string; onChange: (v: string
   return (
     <>
       <label>
-        열 브라우저
+        {L("열 브라우저", "Browser to use")}
         <select
           value={selectValue}
           onChange={(e) => {
@@ -122,23 +123,23 @@ function BrowserField({ value, onChange }: { value: string; onChange: (v: string
             }
           }}
         >
-          <option value="">Windows 기본 브라우저</option>
+          <option value="">{L("Windows 기본 브라우저", "Windows default browser")}</option>
           {options.map((b) => (
             <option key={b.exe} value={b.exe}>
               {b.name}
-              {installed && !installed.includes(b.exe) ? " (설치 안 됨)" : ""}
+              {installed && !installed.includes(b.exe) ? L(" (설치 안 됨)", " (not installed)") : ""}
             </option>
           ))}
-          <option value="__custom">다른 브라우저 (직접 입력)…</option>
+          <option value="__custom">{L("다른 브라우저 (직접 입력)…", "Other browser (type it)…")}</option>
         </select>
       </label>
       {custom && (
         <label>
-          브라우저 프로그램
-          <input value={value} placeholder="예: chrome.exe" onChange={(e) => onChange(e.target.value)} />
+          {L("브라우저 프로그램", "Browser program")}
+          <input value={value} placeholder={L("예: chrome.exe", "e.g. chrome.exe")} onChange={(e) => onChange(e.target.value)} />
         </label>
       )}
-      <p className="hint">업무포털은 Edge, 유튜브는 Chrome처럼 사이트마다 다른 브라우저로 열 수 있어요.</p>
+      <p className="hint">{L("업무포털은 Edge, 유튜브는 Chrome처럼 사이트마다 다른 브라우저로 열 수 있어요.", "Each site can open in a different browser, e.g. your work portal in Edge and YouTube in Chrome.")}</p>
     </>
   );
 }
@@ -148,21 +149,21 @@ function SecretTextField({ value, onChange }: { value: string; onChange: (v: str
   const [show, setShow] = useState(false);
   return (
     <label>
-      비밀 텍스트
+      {L("비밀 텍스트", "Secret text")}
       <span className="secret-field">
         <input
           type={show ? "text" : "password"}
           value={value}
           autoComplete="off"
           spellCheck={false}
-          placeholder="비밀번호 등"
+          placeholder={L("비밀번호 등", "Password, etc.")}
           onChange={(e) => onChange(e.target.value)}
         />
         <button
           type="button"
           className="secret-eye"
-          aria-label={show ? "가리기" : "보기"}
-          title={show ? "가리기" : "보기"}
+          aria-label={show ? L("가리기", "Hide") : L("보기", "Show")}
+          title={show ? L("가리기", "Hide") : L("보기", "Show")}
           onClick={(e) => {
             e.preventDefault();
             setShow((v) => !v);
@@ -186,19 +187,19 @@ function TargetAppField({
 }) {
   return (
     <label>
-      보낼 프로그램 (선택)
+      {L("보낼 프로그램 (선택)", "Send to program (optional)")}
       <div className="row">
         <input
           className="grow"
           value={value}
           placeholder={
             inherited?.length
-              ? `비우면 폴더에 연결된 ${inherited.join(" / ")} 중 열려 있는 창으로`
-              : "비우면 지금 활성화된 창으로"
+              ? L(`비우면 폴더에 연결된 ${inherited.join(" / ")} 중 열려 있는 창으로`, `Leave empty to send to whichever of ${inherited.join(" / ")} (linked to the folder) is open`)
+              : L("비우면 지금 활성화된 창으로", "Leave empty to send to the active window")
           }
           onChange={(e) => onChange(e.target.value)}
         />
-        <AppPicker label="선택" onPick={(a) => onChange(a.exe)} />
+        <AppPicker label={L("선택", "Pick")} onPick={(a) => onChange(a.exe)} />
       </div>
     </label>
   );
@@ -223,15 +224,15 @@ function ActionFields({
       return (
         <>
           <label>
-            실행할 프로그램 / 파일 / 폴더 경로
+            {L("실행할 프로그램 / 파일 / 폴더 경로", "Program / file / folder path to open")}
             <input
               value={a.target}
-              placeholder="예: notepad.exe 또는 C:\Program Files\...\app.exe"
+              placeholder={L("예: notepad.exe 또는 C:\\Program Files\\...\\app.exe", "e.g. notepad.exe or C:\\Program Files\\...\\app.exe")}
               onChange={(e) => set({ target: e.target.value })}
             />
           </label>
           <label>
-            인자 (선택)
+            {L("인자 (선택)", "Arguments (optional)")}
             <input value={a.args} onChange={(e) => set({ args: e.target.value })} />
           </label>
         </>
@@ -239,12 +240,12 @@ function ActionFields({
     case "keys":
       return (
         <>
-          <label>보낼 키 (공백으로 구분하면 순서대로 여러 번)</label>
-          <HotkeyInput mode="send" value={a.keys} onChange={(v) => set({ keys: v })} placeholder="예: ctrl+shift+esc" />
+          <label>{L("보낼 키 (공백으로 구분하면 순서대로 여러 번)", "Keys to send (separate with spaces to send several in order)")}</label>
+          <HotkeyInput mode="send" value={a.keys} onChange={(v) => set({ keys: v })} placeholder={L("예: ctrl+shift+esc", "e.g. ctrl+shift+esc")} />
           <div className="chips">
             {KEY_PRESETS.map(([name, keys]) => (
               <button key={keys} type="button" className="chip" onClick={() => set({ keys })}>
-                {name}
+                {L(name.split("|")[0], name.split("|")[1] ?? name)}
               </button>
             ))}
           </div>
@@ -255,7 +256,7 @@ function ActionFields({
       return (
         <>
           <label>
-            주소
+            {L("주소", "Address")}
             <input value={a.url} onChange={(e) => set({ url: e.target.value })} />
           </label>
           <BrowserField value={a.browser || ""} onChange={(browser) => set({ browser })} />
@@ -268,27 +269,25 @@ function ActionFields({
             <SecretTextField value={a.text} onChange={(text) => set({ text })} />
           ) : (
             <label>
-              입력할 텍스트
+              {L("입력할 텍스트", "Text to type")}
               <textarea rows={3} value={a.text} onChange={(e) => set({ text: e.target.value })} />
             </label>
           )}
           <label className="check">
             <input type="checkbox" checked={!!a.secret} onChange={(e) => set({ secret: e.target.checked })} />
-            비밀 텍스트 (비밀번호용)
+            {L("비밀 텍스트 (비밀번호용)", "Secret text (for passwords)")}
           </label>
           {a.secret && (
             <p className="hint">
-              🔒 설정 파일·백업·내보내기 파일에는 이 PC의 Windows 계정으로만 풀 수 있게 잠가서 저장해요. 붙여넣을 때도
-              클립보드 기록(Win+V)과 동기화에 남지 않아요. 휴대폰 리모컨에서도 누를 수 있지만 내용은 휴대폰으로 보내지
-              않아요. 다른 PC로 설정을 옮기면 비밀 텍스트는 다시 입력해야 해요.
+              {L(<>🔒 설정 파일·백업·내보내기 파일에는 이 PC의 Windows 계정으로만 풀 수 있게 잠가서 저장해요. 붙여넣을 때도 클립보드 기록(Win+V)과 동기화에 남지 않아요. 휴대폰 리모컨에서도 누를 수 있지만 내용은 휴대폰으로 보내지 않아요. 다른 PC로 설정을 옮기면 비밀 텍스트는 다시 입력해야 해요.</>, <>🔒 In the settings file, backups and exports it's locked so only this Windows account on this PC can read it. When pasted, it stays out of clipboard history (Win+V) and sync. You can press it from the phone remote, but its content is never sent to the phone. After moving settings to another PC, type secret texts again.</>)}
             </p>
           )}
           <label className="check">
             <input type="checkbox" checked={!!a.typing} onChange={(e) => set({ typing: e.target.checked })} />
-            한 글자씩 입력하기 (붙여넣기가 막힌 프로그램용)
+            {L("한 글자씩 입력하기 (붙여넣기가 막힌 프로그램용)", "Type one character at a time (for programs that block pasting)")}
           </label>
           <p className="hint">
-            기본은 붙여넣기 방식이라 한글·긴 글도 깨지지 않아요. 원래 복사해 둔 내용은 입력 후 그대로 돌려놓습니다.
+            {L("기본은 붙여넣기 방식이라 한글·긴 글도 깨지지 않아요. 원래 복사해 둔 내용은 입력 후 그대로 돌려놓습니다.", "By default the text is pasted, so long text and any language stay intact. Your clipboard is restored afterwards.")}
           </p>
           <TargetAppField value={a.app} inherited={inherited} onChange={(app) => set({ app })} />
         </>
@@ -296,11 +295,11 @@ function ActionFields({
     case "script":
       return (
         <label>
-          PowerShell 명령
+          {L("PowerShell 명령", "PowerShell command")}
           <textarea
             rows={3}
             value={a.command}
-            placeholder='예: Start-Process "https://youtube.com"'
+            placeholder={L('예: Start-Process "https://youtube.com"', 'e.g. Start-Process "https://youtube.com"')}
             onChange={(e) => set({ command: e.target.value })}
           />
         </label>
@@ -308,7 +307,7 @@ function ActionFields({
     case "delay":
       return (
         <label>
-          기다릴 시간: {(a.ms / 1000).toFixed(1)}초
+          {L("기다릴 시간", "Wait time")}: {(a.ms / 1000).toFixed(1)}{L("초", "s")}
           <div className="row">
             <input
               type="range"
@@ -341,7 +340,7 @@ function ActionFields({
     case "window":
       return (
         <>
-          <label>창을 어떻게 놓을까요?</label>
+          <label>{L("창을 어떻게 놓을까요?", "Where should the window go?")}</label>
           <div className="chips">
             {WINDOW_MODES.map((m) => (
               <button
@@ -354,26 +353,24 @@ function ActionFields({
               </button>
             ))}
           </div>
-          <p className="hint">지금 앞에 있는 창(이 프로그램 바로 전에 쓰던 창)을 옮겨요.</p>
+          <p className="hint">{L("지금 앞에 있는 창(이 프로그램 바로 전에 쓰던 창)을 옮겨요.", "Moves the window in front (the one you used just before QuickDeck).")}</p>
         </>
       );
     case "cover":
       return (
         <p className="hint">
-          누를 때마다 <b>QuickDeck이 없는 모니터(프로젝터)</b>를 까맣게 가렸다가 다시 보여 줘요. 선생님 화면은 그대로라서
-          정답이나 다른 창을 학생들에게 보여 주지 않고 준비할 수 있어요. 모니터가 하나뿐이면 그 화면을 가리고, 가린
-          화면을 누르면 돌아와요.
+          {L(<>누를 때마다 <b>QuickDeck이 없는 모니터(프로젝터)</b>를 까맣게 가렸다가 다시 보여 줘요. 선생님 화면은 그대로라서 정답이나 다른 창을 학생들에게 보여 주지 않고 준비할 수 있어요. 모니터가 하나뿐이면 그 화면을 가리고, 가린 화면을 누르면 돌아와요.</>, <>Each press blanks <b>the monitors without QuickDeck (the projector)</b> and shows them again. Your own screen stays as is, so you can get things ready without the class seeing answers or other windows. With only one monitor, that screen is blanked; click the black screen to bring it back.</>)}
         </p>
       );
     case "clock":
-      return <p className="hint">버튼에 지금 시각이 크게 보이고, 이름 자리에 날짜가 나와요.</p>;
+      return <p className="hint">{L("버튼에 지금 시각이 크게 보이고, 이름 자리에 날짜가 나와요.", "Shows the time in large digits, with the date as its name.")}</p>;
     case "sysInfo":
-      return <p className="hint">버튼에 CPU와 메모리 사용률이 1초마다 바뀌어 보여요.</p>;
+      return <p className="hint">{L("버튼에 CPU와 메모리 사용률이 1초마다 바뀌어 보여요.", "Shows CPU and memory usage, updated every second.")}</p>;
     case "timer":
       return (
         <>
           <label>
-            시간 (분)
+            {L("시간 (분)", "Time (minutes)")}
             <div className="row">
               <input
                 type="number"
@@ -383,17 +380,17 @@ function ActionFields({
                 value={a.minutes}
                 onChange={(e) => set({ minutes: Math.max(1, Math.min(1440, Number(e.target.value) || 1)) })}
               />
-              <span className="unit">분</span>
+              <span className="unit">{L("분", "min")}</span>
             </div>
           </label>
           <div className="chips">
             {[1, 3, 5, 10, 25, 50].map((m) => (
               <button key={m} type="button" className={"chip" + (a.minutes === m ? " on" : "")} onClick={() => set({ minutes: m })}>
-                {m}분
+                {m}{L("분", " min")}
               </button>
             ))}
           </div>
-          <p className="hint">누르면 시작·일시정지, 길게 누르면 처음으로 돌아가요. 끝나면 소리와 알림이 나와요.</p>
+          <p className="hint">{L("누르면 시작·일시정지, 길게 누르면 처음으로 돌아가요. 끝나면 소리와 알림이 나와요.", "Press to start or pause, hold to reset. A sound and a notice play when it ends.")}</p>
         </>
       );
   }
@@ -443,19 +440,19 @@ function ToggleFields({
   );
   return (
     <>
-      {part("first", "① 처음 누를 때 (꺼짐 → 켜짐)")}
-      {part("second", "② 다시 누를 때 (켜짐 → 꺼짐)")}
+      {part("first", L("① 처음 누를 때 (꺼짐 → 켜짐)", "① First press (off → on)"))}
+      {part("second", L("② 다시 누를 때 (켜짐 → 꺼짐)", "② Next press (on → off)"))}
       <div className="row">
         <label className="grow">
-          켜진 상태 이름
-          <input value={a.altLabel} placeholder="예: 마이크 켜기" onChange={(e) => onChange({ ...a, altLabel: e.target.value })} />
+          {L("켜진 상태 이름", "Name while on")}
+          <input value={a.altLabel} placeholder={L("예: 마이크 켜기", "e.g. Mic on")} onChange={(e) => onChange({ ...a, altLabel: e.target.value })} />
         </label>
         <label style={{ width: 90 }}>
-          켜진 아이콘
+          {L("켜진 아이콘", "Icon while on")}
           <input className="center" value={a.altIcon} placeholder="🎙" onChange={(e) => onChange({ ...a, altIcon: e.target.value })} />
         </label>
       </div>
-      <p className="hint">누를 때마다 ①과 ②를 번갈아 실행하고, 켜진 동안은 위 이름과 아이콘으로 바뀌어요.</p>
+      <p className="hint">{L("누를 때마다 ①과 ②를 번갈아 실행하고, 켜진 동안은 위 이름과 아이콘으로 바뀌어요.", "Each press alternates ① and ②; while on, the button shows the name and icon above.")}</p>
     </>
   );
 }
@@ -475,14 +472,14 @@ function LongPressFields({
   return (
     <>
       <label>
-        길게 누르면 (선택)
+        {L("길게 누르면 (선택)", "On long press (optional)")}
         <select
           value={la?.type ?? ""}
           onChange={(e) =>
             onChange({ longAction: e.target.value ? emptyAction(e.target.value as ActionType) : null })
           }
         >
-          <option value="">없음</option>
+          <option value="">{L("없음", "None")}</option>
           {PART_ACTION_TYPES.map((t) => (
             <option key={t} value={t}>
               {ACTION_ICONS[t]} {ACTION_LABELS[t]}
@@ -493,7 +490,7 @@ function LongPressFields({
       {la && (
         <div className="steps">
           <ActionFields action={la} inherited={inherited} onChange={(x) => onChange({ longAction: x })} />
-          <p className="hint">버튼을 0.5초 이상 누르고 있으면 실행돼요. 휴대폰 리모컨에서도 똑같이 돼요.</p>
+          <p className="hint">{L("버튼을 0.5초 이상 누르고 있으면 실행돼요. 휴대폰 리모컨에서도 똑같이 돼요.", "Runs when you hold the button for 0.5 s or more. Works on the phone remote too.")}</p>
         </div>
       )}
     </>
@@ -533,8 +530,8 @@ function StepList({
 
   return (
     <div className="steps">
-      <label>단계 ({steps.length}) — 위에서부터 순서대로 실행돼요</label>
-      {steps.length === 0 && <p className="hint">아래에서 단계를 추가하세요.</p>}
+      <label>{L(`단계 (${steps.length}) — 위에서부터 순서대로 실행돼요`, `Steps (${steps.length}) — run top to bottom`)}</label>
+      {steps.length === 0 && <p className="hint">{L("아래에서 단계를 추가하세요.", "Add steps below.")}</p>}
       {steps.map((s, i) => (
         <div key={i} className={"step" + (open === i ? " open" : "")}>
           <div className="step-head" onClick={() => setOpen(open === i ? null : i)}>
@@ -544,7 +541,7 @@ function StepList({
               <b>{ACTION_LABELS[s.type]}</b> {summarizeAction(s)}
             </span>
             <span className="step-tools" onClick={(e) => e.stopPropagation()}>
-              <button type="button" className="icon" disabled={i === 0} onClick={() => move(i, -1)} title="위로">
+              <button type="button" className="icon" disabled={i === 0} onClick={() => move(i, -1)} title={L("위로", "Move up")}>
                 ▲
               </button>
               <button
@@ -552,11 +549,11 @@ function StepList({
                 className="icon"
                 disabled={i === steps.length - 1}
                 onClick={() => move(i, 1)}
-                title="아래로"
+                title={L("아래로", "Move down")}
               >
                 ▼
               </button>
-              <button type="button" className="icon" onClick={() => remove(i)} title="단계 삭제">
+              <button type="button" className="icon" onClick={() => remove(i)} title={L("단계 삭제", "Delete step")}>
                 ✕
               </button>
             </span>
@@ -650,13 +647,13 @@ function IconPicker({
 
   return (
     <div className="icon-picker">
-      <label>아이콘</label>
+      <label>{L("아이콘", "Icon")}</label>
       <div className="row">
         <div
           className="icon-preview"
           style={{ background: button.color }}
           tabIndex={0}
-          title="이미지를 끌어다 놓거나, 클릭 후 Ctrl+V로 붙여넣기"
+          title={L("이미지를 끌어다 놓거나, 클릭 후 Ctrl+V로 붙여넣기", "Drop an image here, or click and paste with Ctrl+V")}
           onPaste={(e) => {
             const f = firstImage(e.clipboardData);
             if (f) {
@@ -681,20 +678,20 @@ function IconPicker({
             <input
               className="emoji-input"
               value={button.icon}
-              placeholder="이모지"
-              title="이미지가 없을 때 보이는 이모지/글자"
+              placeholder={L("이모지", "Emoji")}
+              title={L("이미지가 없을 때 보이는 이모지/글자", "Emoji or text shown when there's no image")}
               onChange={(e) => onChange({ icon: e.target.value })}
             />
             <button type="button" className="small" onClick={() => fileRef.current?.click()}>
-              🖼 이미지 선택
+              {L("🖼 이미지 선택", "🖼 Choose image")}
             </button>
             {capturing ? (
               <button type="button" className="small primary" onClick={() => invoke("cancel_capture")}>
-                캡처 취소
+                {L("캡처 취소", "Cancel capture")}
               </button>
             ) : (
-              <button type="button" className="small" onClick={captureScreen} title="화면에서 영역을 드래그해서 잘라 넣기">
-                ✂ 화면 캡처
+              <button type="button" className="small" onClick={captureScreen} title={L("화면에서 영역을 드래그해서 잘라 넣기", "Drag over part of the screen to use it")}>
+                {L("✂ 화면 캡처", "✂ Screen capture")}
               </button>
             )}
             {source && (
@@ -705,7 +702,7 @@ function IconPicker({
                 onClick={useSourceIcon}
                 title={source.kind === "program" ? source.target : source.url}
               >
-                {busy || autoBusy ? "가져오는 중…" : source.kind === "site" ? "🌐 사이트 아이콘" : "📦 프로그램 아이콘"}
+                {busy || autoBusy ? L("가져오는 중…", "Fetching…") : source.kind === "site" ? L("🌐 사이트 아이콘", "🌐 Site icon") : L("📦 프로그램 아이콘", "📦 Program icon")}
               </button>
             )}
           </div>
@@ -717,17 +714,17 @@ function IconPicker({
                   checked={!!button.imageFull}
                   onChange={(e) => onChange({ imageFull: e.target.checked })}
                 />
-                버튼 전체에 꽉 채우기
+                {L("버튼 전체에 꽉 채우기", "Fill the whole button")}
               </label>
               <button type="button" className="small ghost" onClick={() => onChange({ image: "", imageFull: false, imageAuto: false })}>
-                이미지 빼기
+                {L("이미지 빼기", "Remove image")}
               </button>
             </div>
           ) : (
-            <span className="hint">왼쪽 칸에 이미지를 끌어 놓거나, 클릭하고 Ctrl+V로 붙여넣어도 돼요</span>
+            <span className="hint">{L("왼쪽 칸에 이미지를 끌어 놓거나, 클릭하고 Ctrl+V로 붙여넣어도 돼요", "You can also drop an image on the box at left, or click it and press Ctrl+V")}</span>
           )}
           {capturing && (
-            <span className="keycap-hint">캡처할 영역을 마우스로 드래그하세요. Esc를 누르면 캡처 도구가 닫혀요.</span>
+            <span className="keycap-hint">{L("캡처할 영역을 마우스로 드래그하세요. Esc를 누르면 캡처 도구가 닫혀요.", "Drag over the area to capture. Press Esc to close the capture tool.")}</span>
           )}
           {error && <span className="keycap-hint warn">{error}</span>}
         </div>
@@ -827,7 +824,7 @@ export function ButtonEditor({
   function changeType(t: ActionType) {
     if (a.type === "folder" && a.buttons.length > 0) {
       const n = countDeep(a.buttons);
-      if (!window.confirm(`폴더 안의 버튼 ${n}개가 함께 사라집니다. 계속할까요?`)) return;
+      if (!window.confirm(L(`폴더 안의 버튼 ${n}개가 함께 사라집니다. 계속할까요?`, `The ${n} buttons inside the folder will be removed too. Continue?`))) return;
     }
     if (t === "multi" && a.type !== "multi" && a.type !== "folder") {
       // 기존 동작을 첫 단계로 옮겨서 이어서 편집할 수 있게
@@ -840,13 +837,13 @@ export function ButtonEditor({
   return (
     <div className="editor">
       <label>
-        이름
+        {L("이름", "Name")}
         <input value={button.label} onChange={(e) => set({ label: e.target.value })} />
       </label>
 
       <IconPicker button={button} onChange={set} source={manualIconSource(a, inherited)} autoBusy={autoBusy} />
 
-      <label>색상</label>
+      <label>{L("색상", "Color")}</label>
       <div className="colors">
         {COLORS.map((c) => (
           <button
@@ -861,18 +858,18 @@ export function ButtonEditor({
       </div>
 
       <label>
-        동작
+        {L("동작", "Action")}
         <TypeSelect value={button.action.type} types={BUTTON_ACTION_TYPES} onChange={changeType} />
       </label>
 
       {a.type === "folder" ? (
         <div className="folder-info">
           <span>
-            📂 안에 버튼 {a.buttons.length}개
-            {countDeep(a.buttons) > a.buttons.length && ` (하위 폴더 포함 ${countDeep(a.buttons)}개)`}
+            {L(`📂 안에 버튼 ${a.buttons.length}개`, `📂 ${a.buttons.length} buttons inside`)}
+            {countDeep(a.buttons) > a.buttons.length && L(` (하위 폴더 포함 ${countDeep(a.buttons)}개)`, ` (${countDeep(a.buttons)} with subfolders)`)}
           </span>
           <button type="button" className="primary" onClick={onOpenFolder}>
-            폴더 열어서 편집 →
+            {L("폴더 열어서 편집 →", "Open folder to edit →")}
           </button>
         </div>
       ) : (
@@ -890,13 +887,13 @@ export function ButtonEditor({
       )}
 
       <label>
-        {a.type === "folder" ? "이 폴더를 바로 여는 전역 단축키 (선택)" : "이 버튼의 전역 단축키 (선택)"}
+        {a.type === "folder" ? L("이 폴더를 바로 여는 전역 단축키 (선택)", "Global hotkey to open this folder (optional)") : L("이 버튼의 전역 단축키 (선택)", "Global hotkey for this button (optional)")}
       </label>
-      <HotkeyInput mode="global" value={button.hotkey} onChange={(v) => set({ hotkey: v })} placeholder="없음" />
+      <HotkeyInput mode="global" value={button.hotkey} onChange={(v) => set({ hotkey: v })} placeholder={L("없음", "None")} />
 
       {folders.length > 1 && (
         <label>
-          위치 (다른 폴더로 옮기기)
+          {L("위치 (다른 폴더로 옮기기)", "Location (move to another folder)")}
           <select
             value={currentKey}
             onChange={(e) => {
@@ -915,18 +912,18 @@ export function ButtonEditor({
 
       <div className="row end">
         <button type="button" className="danger" onClick={onDelete}>
-          삭제
+          {L("삭제", "Delete")}
         </button>
         <span className="grow" />
-        <button type="button" onClick={onCopy} title="복사해서 다른 폴더에 붙여넣기 (Ctrl+C)">
-          복사
+        <button type="button" onClick={onCopy} title={L("복사해서 다른 폴더에 붙여넣기 (Ctrl+C)", "Copy to paste in another folder (Ctrl+C)")}>
+          {L("복사", "Copy")}
         </button>
-        <button type="button" onClick={onDuplicate} title="바로 옆에 복사본 만들기 (Ctrl+D)">
-          복제
+        <button type="button" onClick={onDuplicate} title={L("바로 옆에 복사본 만들기 (Ctrl+D)", "Make a copy right next to it (Ctrl+D)")}>
+          {L("복제", "Duplicate")}
         </button>
         {a.type !== "folder" && (
-          <button type="button" onClick={onTest} title="지금 설정으로 한 번 실행해 봅니다">
-            테스트 실행
+          <button type="button" onClick={onTest} title={L("지금 설정으로 한 번 실행해 봅니다", "Run it once with the current settings")}>
+            {L("테스트 실행", "Test run")}
           </button>
         )}
       </div>
@@ -958,10 +955,9 @@ function FolderAppFields({
 
   return (
     <div className="link-box">
-      <label>연결된 프로그램</label>
+      <label>{L("연결된 프로그램", "Linked programs")}</label>
       <p className="hint">
-        이 프로그램이 앞에 오면 폴더가 자동으로 열리고, 다른 프로그램으로 가면 원래 화면으로 돌아가요. 폴더 안의 단축키
-        버튼은 이 프로그램 창으로 보내집니다.
+        {L(<>이 프로그램이 앞에 오면 폴더가 자동으로 열리고, 다른 프로그램으로 가면 원래 화면으로 돌아가요. 폴더 안의 단축키 버튼은 이 프로그램 창으로 보내집니다.</>, <>When this program comes to the front the folder opens automatically, and it goes back when you switch programs. Shortcut buttons in the folder are sent to this program's window.</>)}
       </p>
       <div className="chips">
         {apps.map((exe) => (
@@ -970,38 +966,38 @@ function FolderAppFields({
             <button
               type="button"
               className="chip-x"
-              title="연결 해제"
+              title={L("연결 해제", "Unlink")}
               onClick={() => onChange({ apps: apps.filter((x) => x !== exe) })}
             >
               ✕
             </button>
           </span>
         ))}
-        {apps.length === 0 && <span className="hint">연결 없음</span>}
+        {apps.length === 0 && <span className="hint">{L("연결 없음", "None linked")}</span>}
       </div>
       <div className="row">
         <input
           className="grow"
           value={typed}
-          placeholder="실행 파일 이름 (예: Hwp.exe)"
+          placeholder={L("실행 파일 이름 (예: Hwp.exe)", "Program file name (e.g. EXCEL.EXE)")}
           onChange={(e) => setTyped(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && addTyped()}
         />
         <button type="button" className="small" onClick={addTyped}>
-          추가
+          {L("추가", "Add")}
         </button>
         <AppPicker
-          label="실행 중에서 선택"
+          label={L("실행 중에서 선택", "Pick running")}
           onPick={(a) => onChange({ apps: withApp(a.exe), launch: launch || a.path })}
         />
       </div>
       <label>
-        폴더를 누르면 실행할 프로그램
+        {L("폴더를 누르면 실행할 프로그램", "Program to open when the folder is pressed")}
         <div className="row">
           <input
             className="grow"
             value={launch}
-            placeholder="비워 두면 연결된 프로그램의 설치 위치를 자동으로 찾아요"
+            placeholder={L("비워 두면 연결된 프로그램의 설치 위치를 자동으로 찾아요", "Leave empty to find the linked program's install location automatically")}
             onChange={(e) => onChange({ launch: e.target.value })}
           />
           <button
@@ -1019,14 +1015,14 @@ function FolderAppFields({
                 }
               }
               setFinding(false);
-              window.alert(`${apps.join(", ")} 설치 위치를 찾지 못했어요. 경로를 직접 입력해 주세요.`);
+              window.alert(L(`${apps.join(", ")} 설치 위치를 찾지 못했어요. 경로를 직접 입력해 주세요.`, `Couldn't find where ${apps.join(", ")} is installed. Please enter the path yourself.`));
             }}
           >
-            {finding ? "찾는 중…" : "자동으로 찾기"}
+            {finding ? L("찾는 중…", "Searching…") : L("자동으로 찾기", "Find automatically")}
           </button>
         </div>
       </label>
-      <p className="hint">이미 실행 중이면 새로 띄우지 않고 그 창을 앞으로 가져와요.</p>
+      <p className="hint">{L("이미 실행 중이면 새로 띄우지 않고 그 창을 앞으로 가져와요.", "If it's already running, its window comes to the front instead of opening a new one.")}</p>
     </div>
   );
 }
@@ -1086,7 +1082,7 @@ function RemoteSection({ onNotice }: { onNotice: (text: string, kind?: "error" |
       const next = await invoke<RemoteStatus>("set_remote", { enabled: on });
       setSt(next);
       if (next.error) onNotice(next.error);
-      else if (on) onNotice("휴대폰 카메라로 QR 코드를 찍어 보세요. 처음엔 Windows 방화벽 허용 창이 뜰 수 있어요", "info");
+      else if (on) onNotice(L("휴대폰 카메라로 QR 코드를 찍어 보세요. 처음엔 Windows 방화벽 허용 창이 뜰 수 있어요", "Scan the QR code with your phone camera. The first time, Windows Firewall may ask for permission"), "info");
     } catch (e) {
       onNotice(String(e));
     }
@@ -1097,7 +1093,7 @@ function RemoteSection({ onNotice }: { onNotice: (text: string, kind?: "error" |
     setBusy(true);
     try {
       setSt(await invoke<RemoteStatus>("allow_usb_remote"));
-      onNotice("USB 연결을 허용했어요. 휴대폰에서 QR 코드를 다시 찍어 보세요", "info");
+      onNotice(L("USB 연결을 허용했어요. 휴대폰에서 QR 코드를 다시 찍어 보세요", "USB connection allowed. Scan the QR code again on your phone"), "info");
     } catch (e) {
       onNotice(String(e));
     }
@@ -1105,9 +1101,9 @@ function RemoteSection({ onNotice }: { onNotice: (text: string, kind?: "error" |
   }
 
   async function regenerate() {
-    if (!window.confirm("열쇠를 새로 만들면 지금까지 연결한 휴대폰은 더 이상 조작할 수 없어요. 새 QR 코드를 다시 찍어야 합니다. 계속할까요?")) return;
+    if (!window.confirm(L("열쇠를 새로 만들면 지금까지 연결한 휴대폰은 더 이상 조작할 수 없어요. 새 QR 코드를 다시 찍어야 합니다. 계속할까요?", "With a new key, phones connected so far can no longer control this PC and must scan the new QR code. Continue?"))) return;
     setSt(await invoke<RemoteStatus>("regenerate_remote_key"));
-    onNotice("새 열쇠를 만들었어요. QR 코드를 다시 찍어 주세요", "info");
+    onNotice(L("새 열쇠를 만들었어요. QR 코드를 다시 찍어 주세요", "New key created. Scan the QR code again"), "info");
   }
 
   if (!st) return null;
@@ -1118,20 +1114,20 @@ function RemoteSection({ onNotice }: { onNotice: (text: string, kind?: "error" |
 
   return (
     <>
-      <label>휴대폰 리모컨</label>
+      <label>{L("휴대폰 리모컨", "Phone remote")}</label>
       <div className="remote-box">
         <label className="check">
           <input type="checkbox" checked={st.enabled} disabled={busy} onChange={(e) => toggle(e.target.checked)} />
-          휴대폰에서 버튼 누르기
+          {L("휴대폰에서 버튼 누르기", "Press buttons from your phone")}
         </label>
         {st.running && st.qrSvg ? (
           <>
             <div className="segmented remote-via" role="tablist">
               <button type="button" role="tab" className={via === "wifi" ? "on" : ""} onClick={() => setVia("wifi")}>
-                📶 Wi-Fi로 연결
+                {L("📶 Wi-Fi로 연결", "📶 Connect over Wi-Fi")}
               </button>
               <button type="button" role="tab" className={via === "usb" ? "on" : ""} onClick={() => setVia("usb")}>
-                🔌 USB로 연결{hasUsb && <span className="via-dot" />}
+                {L("🔌 USB로 연결", "🔌 Connect over USB")}{hasUsb && <span className="via-dot" />}
               </button>
             </div>
             {shownUrl && shownQr ? (
@@ -1139,96 +1135,94 @@ function RemoteSection({ onNotice }: { onNotice: (text: string, kind?: "error" |
                 <div className="qr" dangerouslySetInnerHTML={{ __html: shownQr }} />
                 <div className="remote-info">
                   <p>
-                    휴대폰 <b>카메라로 QR 코드</b>를 찍으면 브라우저에 버튼판이 열려요. 앱 설치는 필요 없어요.
+                    {L(<>휴대폰 <b>카메라로 QR 코드</b>를 찍으면 브라우저에 버튼판이 열려요. 앱 설치는 필요 없어요.</>, <>Scan the <b>QR code with your phone camera</b> to open the button board in the browser. No app needed.</>)}
                   </p>
                   {via === "usb" ? (
                     st.usbAllowed ? (
                       <p className="hint">
-                        <b>USB 케이블로 연결된 휴대폰</b>에서 찍으세요. 와이파이가 없어도 되고, 연결된 동안 휴대폰이 충전돼요.
+                        {L(<><b>USB 케이블로 연결된 휴대폰</b>에서 찍으세요. 와이파이가 없어도 되고, 연결된 동안 휴대폰이 충전돼요.</>, <>Scan it on <b>the phone connected by USB cable</b>. No Wi-Fi needed, and the phone charges while connected.</>)}
                       </p>
                     ) : (
                       <div className="usb-allow">
                         <p>
-                          <b>처음 한 번 허용이 필요해요.</b> Windows가 USB 연결을 ‘공용 네트워크’로 보고 휴대폰 접속을 막아요.
+                          {L(<><b>처음 한 번 허용이 필요해요.</b> Windows가 USB 연결을 ‘공용 네트워크’로 보고 휴대폰 접속을 막아요.</>, <><b>This needs to be allowed once.</b> Windows treats the USB connection as a 'public network' and blocks the phone.</>)}
                         </p>
                         <button type="button" className="small" disabled={busy} onClick={allowUsb}>
-                          🛡️ USB 연결 허용하기
+                          {L("🛡️ USB 연결 허용하기", "🛡️ Allow USB connection")}
                         </button>
-                        <span className="hint">관리자 확인 창에서 ‘예’를 누르세요. 이 프로그램의 리모컨 연결만, USB·유선 연결에서만 허용해요.</span>
+                        <span className="hint">{L("관리자 확인 창에서 ‘예’를 누르세요. 이 프로그램의 리모컨 연결만, USB·유선 연결에서만 허용해요.", "Click 'Yes' in the administrator prompt. It allows only this program's remote, and only over USB or wired connections.")}</span>
                       </div>
                     )
                   ) : (
                     <p className="hint">
-                      PC 와 휴대폰이 <b>같은 와이파이</b>에 있어야 해요. 브라우저 메뉴의 ‘홈 화면에 추가’를 하면 앱처럼 쓸 수
-                      있어요.
+                      {L(<>PC 와 휴대폰이 <b>같은 와이파이</b>에 있어야 해요. 브라우저 메뉴의 ‘홈 화면에 추가’를 하면 앱처럼 쓸 수 있어요.</>, <>The PC and phone must be on <b>the same Wi-Fi</b>. Use 'Add to Home screen' in the browser menu to use it like an app.</>)}
                     </p>
                   )}
                   <div className="row">
                     <button
                       type="button"
                       className="small"
-                      onClick={() => navigator.clipboard.writeText(shownUrl).then(() => onNotice("주소를 복사했어요", "info"))}
+                      onClick={() => navigator.clipboard.writeText(shownUrl).then(() => onNotice(L("주소를 복사했어요", "Address copied"), "info"))}
                     >
-                      주소 복사
+                      {L("주소 복사", "Copy address")}
                     </button>
                     <button type="button" className="small ghost" onClick={regenerate}>
-                      열쇠 새로 만들기
+                      {L("열쇠 새로 만들기", "Make a new key")}
                     </button>
                   </div>
                 </div>
               </div>
             ) : via === "usb" ? (
               <div className="remote-steps">
-                <b>휴대폰을 USB 케이블로 PC에 꽂고 테더링을 켜 주세요.</b>
+                {L(<><b>휴대폰을 USB 케이블로 PC에 꽂고 테더링을 켜 주세요.</b></>, <><b>Plug the phone into the PC with a USB cable and turn on tethering.</b></>)}
                 <ol>
                   <li>
-                    <b>안드로이드</b>: 설정 → 연결 → 모바일 핫스팟 및 테더링 → <b>USB 테더링</b> 켜기
+                    {L(<><b>안드로이드</b>: 설정 → 연결 → 모바일 핫스팟 및 테더링 → <b>USB 테더링</b> 켜기</>, <><b>Android</b>: Settings → Connections → Mobile Hotspot and Tethering → turn on <b>USB tethering</b></>)}
                   </li>
                   <li>
-                    <b>아이폰</b>: 설정 → <b>개인용 핫스팟</b> 켜기 → 케이블 연결 후 ‘이 컴퓨터를 신뢰’ 허용
+                    {L(<><b>아이폰</b>: 설정 → <b>개인용 핫스팟</b> 켜기 → 케이블 연결 후 ‘이 컴퓨터를 신뢰’ 허용</>, <><b>iPhone</b>: Settings → turn on <b>Personal Hotspot</b> → connect the cable and tap 'Trust This Computer'</>)}
                   </li>
                 </ol>
-                <span className="hint">연결되면 몇 초 안에 여기에 USB용 QR 코드가 저절로 나타나요.</span>
+                <span className="hint">{L("연결되면 몇 초 안에 여기에 USB용 QR 코드가 저절로 나타나요.", "Once connected, a QR code for USB appears here within a few seconds.")}</span>
               </div>
             ) : (
               <p className="hint">
-                Wi-Fi·유선 연결을 찾지 못했어요. 지금은 <b>USB로 연결</b> 탭의 QR 코드를 쓰세요.
+                {L(<>Wi-Fi·유선 연결을 찾지 못했어요. 지금은 <b>USB로 연결</b> 탭의 QR 코드를 쓰세요.</>, <>No Wi-Fi or wired connection found. Use the QR code on the <b>Connect over USB</b> tab for now.</>)}
               </p>
             )}
           </>
         ) : (
           <p className="hint">
-            켜면 QR 코드가 나타나요. 같은 와이파이나 USB로 연결한 휴대폰에서, QR 코드 속 비밀 열쇠가 있어야 조작할 수
-            있어요.
+            {L(<>켜면 QR 코드가 나타나요. 같은 와이파이나 USB로 연결한 휴대폰에서, QR 코드 속 비밀 열쇠가 있어야 조작할 수 있어요.</>, <>Turn it on to show a QR code. Only a phone on the same Wi-Fi or USB with the secret key inside the QR code can control this PC.</>)}
           </p>
         )}
         {st.error && <span className="keycap-hint warn">{st.error}</span>}
         {st.enabled && <OutboxBox onNotice={onNotice} />}
         {st.enabled && (
           <div className="recv-box">
-            <div className="recv-title">📥 휴대폰에서 받은 파일</div>
-            <p className="hint">휴대폰 리모컨의 <b>보내기</b> 탭에서 사진·파일을 보내면 아래 폴더에 저장돼요.</p>
+            <div className="recv-title">{L("📥 휴대폰에서 받은 파일", "📥 Files from your phone")}</div>
+            <p className="hint">{L(<>휴대폰 리모컨의 <b>보내기</b> 탭에서 사진·파일을 보내면 아래 폴더에 저장돼요.</>, <>Photos and files sent from the phone remote's <b>Send</b> tab are saved in this folder.</>)}</p>
             <div className="recv-dir" title={st.saveDir}>
               {st.saveDir}
             </div>
             <div className="row">
               <button type="button" className="small" onClick={() => invoke("open_receive_dir").catch((e) => onNotice(String(e)))}>
-                폴더 열기
+                {L("폴더 열기", "Open folder")}
               </button>
               <button
                 type="button"
                 className="small ghost"
                 onClick={() => invoke<RemoteStatus>("pick_receive_dir").then(setSt).catch((e) => onNotice(String(e)))}
               >
-                다른 폴더로
+                {L("다른 폴더로", "Change folder")}
               </button>
               <button
                 type="button"
                 className="small ghost"
                 onClick={() => invoke<RemoteStatus>("set_remote_receive", { resetDir: true }).then(setSt)}
-                title="다운로드\QuickDeck 폴더로 되돌리기"
+                title={L("다운로드\\QuickDeck 폴더로 되돌리기", "Back to the Downloads\\QuickDeck folder")}
               >
-                기본 폴더
+                {L("기본 폴더", "Default folder")}
               </button>
             </div>
             <label className="check">
@@ -1237,7 +1231,7 @@ function RemoteSection({ onNotice }: { onNotice: (text: string, kind?: "error" |
                 checked={st.clipImage}
                 onChange={(e) => invoke<RemoteStatus>("set_remote_receive", { clipImage: e.target.checked }).then(setSt)}
               />
-              받은 파일을 클립보드에도 넣기 (사진 한 장은 사진으로, 여러 개는 파일 묶음으로)
+              {L("받은 파일을 클립보드에도 넣기 (사진 한 장은 사진으로, 여러 개는 파일 묶음으로)", "Also put received files on the clipboard (one photo as a picture, several as files)")}
             </label>
           </div>
         )}
@@ -1280,26 +1274,25 @@ function OutboxBox({ onNotice }: { onNotice: (text: string, kind?: "error" | "in
   const sendText = () =>
     invoke<OutItem>("outbox_text")
       .then(() => invoke<OutItem[]>("outbox_list").then(setItems))
-      .then(() => onNotice("복사해 둔 글을 휴대폰으로 보냈어요", "info"))
+      .then(() => onNotice(L("복사해 둔 글을 휴대폰으로 보냈어요", "Sent the copied text to your phone"), "info"))
       .catch((e) => onNotice(String(e)));
   const remove = (id?: string) => invoke<OutItem[]>("outbox_remove", { id: id ?? null }).then(setItems);
   return (
     <div className="recv-box">
-      <div className="recv-title">📤 휴대폰으로 보내기</div>
+      <div className="recv-title">{L("📤 휴대폰으로 보내기", "📤 Send to your phone")}</div>
       <p className="hint">
-        고른 파일·글은 휴대폰 리모컨 위쪽의 <b>📥</b>에 나타나요. QuickDeck 창에 파일을 <b>끌어다 놓아도</b> 돼요. 10분이
-        지나면 사라져요.
+        {L(<>고른 파일·글은 휴대폰 리모컨 위쪽의 <b>📥</b>에 나타나요. QuickDeck 창에 파일을 <b>끌어다 놓아도</b> 돼요. 10분이 지나면 사라져요.</>, <>Chosen files and text appear under <b>📥</b> at the top of the phone remote. You can also <b>drop files</b> on the QuickDeck window. They disappear after 10 minutes.</>)}
       </p>
       <div className="row">
         <button type="button" className="small" onClick={pick}>
-          파일 고르기
+          {L("파일 고르기", "Choose files")}
         </button>
-        <button type="button" className="small ghost" onClick={sendText} title="Ctrl+C로 복사해 둔 글을 휴대폰으로">
-          복사한 글 보내기
+        <button type="button" className="small ghost" onClick={sendText} title={L("Ctrl+C로 복사해 둔 글을 휴대폰으로", "Send the text you copied with Ctrl+C to your phone")}>
+          {L("복사한 글 보내기", "Send copied text")}
         </button>
         {items.length > 1 && (
           <button type="button" className="small ghost" onClick={() => remove()}>
-            모두 지우기
+            {L("모두 지우기", "Clear all")}
           </button>
         )}
       </div>
@@ -1312,9 +1305,9 @@ function OutboxBox({ onNotice }: { onNotice: (text: string, kind?: "error" | "in
                 {it.name}
               </span>
               <small>
-                {it.kind === "text" ? "글" : fmtBytes(it.size)} · {Math.max(1, Math.ceil(it.left / 60))}분
+                {it.kind === "text" ? L("글", "Text") : fmtBytes(it.size)} · {Math.max(1, Math.ceil(it.left / 60))}{L("분", " min")}
               </small>
-              <button type="button" className="out-x" onClick={() => remove(it.id)} title="보내지 않기">
+              <button type="button" className="out-x" onClick={() => remove(it.id)} title={L("보내지 않기", "Don't send")}>
                 ✕
               </button>
             </li>
@@ -1329,19 +1322,19 @@ function OutboxBox({ onNotice }: { onNotice: (text: string, kind?: "error" | "in
 
 /** 테마 고르기 카드: 미리보기 색(바 / 바탕 / 포인트 / 아이콘)과 설명 */
 const THEME_CARDS: { value: Theme; name: string; bar: string; bg: string; accent: string; tile: string; desc: string }[] = [
-  { value: "auto", name: "자동", bar: "linear-gradient(90deg,#ffffff 50%,#1c1c1c 50%)", bg: "linear-gradient(90deg,#eef1f6 50%,#202020 50%)", accent: "#0067c0", tile: "#8a8a8a", desc: "Windows 11 스타일이에요. Windows의 밝게/어둡게 설정을 따라가요." },
-  { value: "light", name: "밝게", bar: "#ffffff", bg: "#eef1f6", accent: "#005fb8", tile: "#e5e5e5", desc: "Windows 11 스타일의 밝은 화면이에요. 차분한 바탕에 살짝 둥근 네모 버튼이에요." },
-  { value: "dark", name: "어둡게", bar: "#1c1c1c", bg: "#202020", accent: "#4cc2ff", tile: "#3a3a3a", desc: "Windows 11 스타일의 어두운 화면이에요." },
-  { value: "chalk", name: "칠판", bar: "#7a5431", bg: "#26392e", accent: "#ffe27a", tile: "#f4f1e8", desc: "초록 칠판 바탕에 나무 테두리, 분필로 그린 듯한 버튼이에요. 교실 화면에 잘 어울려요." },
-  { value: "contrast", name: "고대비", bar: "#000000", bg: "#000000", accent: "#ffd400", tile: "#ffffff", desc: "검은 바탕에 굵은 흰 테두리와 큰 글씨로, 멀리서도 또렷하게 보여요. 프로젝터나 큰 화면에 좋아요." },
-  { value: "neon", name: "네온", bar: "#14142b", bg: "linear-gradient(135deg,#2a1450,#07071a 60%,#06283a)", accent: "#22e5ff", tile: "#ff4d8d", desc: "어두운 밤하늘에 버튼이 은은하게 빛나는 테마예요. 방송·게임·발표 무대에 어울려요." },
-  { value: "diary", name: "다이어리", bar: "repeating-linear-gradient(45deg,#f6d3c5 0 4px,#f2c6b4 4px 8px)", bg: "repeating-linear-gradient(180deg,#fbf7ee 0 7px,#d9e3ee 7px 8px)", accent: "#b5573b", tile: "#ffffff", desc: "줄 노트 위에 스티커를 붙인 듯한, 따뜻한 종이 느낌의 테마예요." },
-  { value: "pastel", name: "파스텔", bar: "linear-gradient(90deg,#ffd6e8,#e3d9ff,#d4f3ef)", bg: "linear-gradient(135deg,#ffe3ef,#e6e0ff 50%,#dff6f1)", accent: "#8b6fd6", tile: "#ffffff", desc: "연분홍·연보라·민트의 부드러운 색과 동글동글한 버튼이에요." },
-  { value: "pixel", name: "레트로 픽셀", bar: "#29366f", bg: "#1a1c2c", accent: "#ffcd75", tile: "#38b764", desc: "옛날 게임기처럼 모서리가 각진 픽셀 버튼과 입체 단추의 테마예요." },
-  { value: "baemin", name: "배민", bar: "#2ac1bc", bg: "#ffffff", accent: "#2ac1bc", tile: "#e4f7f6", desc: "민트색 한 가지와 재치 있는 말투의 테마예요." },
-  { value: "kakao", name: "카톡", bar: "#fee500", bg: "#b2c7da", accent: "#3c1e1e", tile: "#ffffff", desc: "노란 바와 하늘색 대화방 바탕의 테마예요." },
-  { value: "toss", name: "토스", bar: "#ffffff", bg: "#f2f4f6", accent: "#3182f6", tile: "#ffffff", desc: "파란 포인트와 흰 카드로 깔끔한 테마예요." },
-  { value: "line", name: "라인", bar: "#06c755", bg: "#ffffff", accent: "#06c755", tile: "#e7f8ee", desc: "초록 바와 흰 바탕의 산뜻한 테마예요." },
+  { value: "auto", get name() { return L("자동", "Auto"); }, bar: "linear-gradient(90deg,#ffffff 50%,#1c1c1c 50%)", bg: "linear-gradient(90deg,#eef1f6 50%,#202020 50%)", accent: "#0067c0", tile: "#8a8a8a", get desc() { return L("Windows 11 스타일이에요. Windows의 밝게/어둡게 설정을 따라가요.", "Windows 11 style. Follows the Windows light/dark setting."); } },
+  { value: "light", get name() { return L("밝게", "Light"); }, bar: "#ffffff", bg: "#eef1f6", accent: "#005fb8", tile: "#e5e5e5", get desc() { return L("Windows 11 스타일의 밝은 화면이에요. 차분한 바탕에 살짝 둥근 네모 버튼이에요.", "Light Windows 11 style: calm background with slightly rounded square buttons."); } },
+  { value: "dark", get name() { return L("어둡게", "Dark"); }, bar: "#1c1c1c", bg: "#202020", accent: "#4cc2ff", tile: "#3a3a3a", get desc() { return L("Windows 11 스타일의 어두운 화면이에요.", "Dark Windows 11 style."); } },
+  { value: "chalk", get name() { return L("칠판", "Chalkboard"); }, bar: "#7a5431", bg: "#26392e", accent: "#ffe27a", tile: "#f4f1e8", get desc() { return L("초록 칠판 바탕에 나무 테두리, 분필로 그린 듯한 버튼이에요. 교실 화면에 잘 어울려요.", "Green chalkboard with a wooden frame and chalk-drawn buttons. Great on a classroom screen."); } },
+  { value: "contrast", get name() { return L("고대비", "High contrast"); }, bar: "#000000", bg: "#000000", accent: "#ffd400", tile: "#ffffff", get desc() { return L("검은 바탕에 굵은 흰 테두리와 큰 글씨로, 멀리서도 또렷하게 보여요. 프로젝터나 큰 화면에 좋아요.", "Black background, thick white borders and large text that read clearly from afar. Good for projectors and big screens."); } },
+  { value: "neon", get name() { return L("네온", "Neon"); }, bar: "#14142b", bg: "linear-gradient(135deg,#2a1450,#07071a 60%,#06283a)", accent: "#22e5ff", tile: "#ff4d8d", get desc() { return L("어두운 밤하늘에 버튼이 은은하게 빛나는 테마예요. 방송·게임·발표 무대에 어울려요.", "Buttons glow softly against a night sky. Suits streaming, gaming and stage presentations."); } },
+  { value: "diary", get name() { return L("다이어리", "Diary"); }, bar: "repeating-linear-gradient(45deg,#f6d3c5 0 4px,#f2c6b4 4px 8px)", bg: "repeating-linear-gradient(180deg,#fbf7ee 0 7px,#d9e3ee 7px 8px)", accent: "#b5573b", tile: "#ffffff", get desc() { return L("줄 노트 위에 스티커를 붙인 듯한, 따뜻한 종이 느낌의 테마예요.", "Warm paper look, like stickers on lined notebook paper."); } },
+  { value: "pastel", get name() { return L("파스텔", "Pastel"); }, bar: "linear-gradient(90deg,#ffd6e8,#e3d9ff,#d4f3ef)", bg: "linear-gradient(135deg,#ffe3ef,#e6e0ff 50%,#dff6f1)", accent: "#8b6fd6", tile: "#ffffff", get desc() { return L("연분홍·연보라·민트의 부드러운 색과 동글동글한 버튼이에요.", "Soft pink, lavender and mint with round buttons."); } },
+  { value: "pixel", get name() { return L("레트로 픽셀", "Retro pixel"); }, bar: "#29366f", bg: "#1a1c2c", accent: "#ffcd75", tile: "#38b764", get desc() { return L("옛날 게임기처럼 모서리가 각진 픽셀 버튼과 입체 단추의 테마예요.", "Square pixel buttons and raised keys, like an old game console."); } },
+  { value: "baemin", get name() { return L("배민", "Mint"); }, bar: "#2ac1bc", bg: "#ffffff", accent: "#2ac1bc", tile: "#e4f7f6", get desc() { return L("민트색 한 가지와 재치 있는 말투의 테마예요.", "A single mint color (with playful Korean wording)."); } },
+  { value: "kakao", get name() { return L("카톡", "Yellow chat"); }, bar: "#fee500", bg: "#b2c7da", accent: "#3c1e1e", tile: "#ffffff", get desc() { return L("노란 바와 하늘색 대화방 바탕의 테마예요.", "Yellow bar on a sky-blue chat background."); } },
+  { value: "toss", get name() { return L("토스", "Blue card"); }, bar: "#ffffff", bg: "#f2f4f6", accent: "#3182f6", tile: "#ffffff", get desc() { return L("파란 포인트와 흰 카드로 깔끔한 테마예요.", "Clean white cards with blue accents."); } },
+  { value: "line", get name() { return L("라인", "Green"); }, bar: "#06c755", bg: "#ffffff", accent: "#06c755", tile: "#e7f8ee", get desc() { return L("초록 바와 흰 바탕의 산뜻한 테마예요.", "Fresh green bar on a white background."); } },
 ];
 
 // ---------------- 전체 설정 ----------------
@@ -1384,7 +1377,7 @@ export function SettingsEditor({
   async function exportConfig() {
     try {
       const path = await invoke<string | null>("export_config", { cfg: config });
-      if (path) onNotice(`내보냈어요: ${path}`, "info");
+      if (path) onNotice(L(`내보냈어요: ${path}`, `Exported: ${path}`), "info");
     } catch (e) {
       onNotice(String(e));
     }
@@ -1398,8 +1391,11 @@ export function SettingsEditor({
       const lost = countEmptySecrets(cfg.buttons);
       onNotice(
         lost
-          ? `설정을 불러왔어요. 다른 PC·계정에서 만든 비밀 텍스트 ${lost}개는 풀 수 없어서 비워 두었어요. 다시 입력한 뒤 '저장'을 눌러 주세요`
-          : "설정을 불러왔어요. 확인하고 위의 '저장'을 누르면 적용돼요 (취소하면 원래대로)",
+          ? L(
+              `설정을 불러왔어요. 다른 PC·계정에서 만든 비밀 텍스트 ${lost}개는 풀 수 없어서 비워 두었어요. 다시 입력한 뒤 닫으면 저장돼요`,
+              `Settings loaded. ${lost} secret texts made on another PC or account couldn't be unlocked and were left empty. Type them again; closing saves`,
+            )
+          : L("설정을 불러왔어요. 확인하고 닫으면 저장돼요 (위의 취소를 누르면 원래대로)", "Settings loaded. Check them and close to save (Cancel at the top keeps the old ones)"),
         lost ? "error" : "info",
       );
     } catch (e) {
@@ -1409,8 +1405,19 @@ export function SettingsEditor({
 
   return (
     <div className="editor">
-      <label>화면 테마</label>
-      <div className="theme-grid" role="radiogroup" aria-label="화면 테마">
+      <label>
+        언어 / Language
+        <select
+          value={config.language ?? "auto"}
+          onChange={(e) => onChange({ ...config, language: e.target.value as "auto" | "ko" | "en" })}
+        >
+          <option value="auto">{L("자동 (Windows 언어)", "Auto (Windows language)")}</option>
+          <option value="ko">한국어</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+      <label>{L("화면 테마", "Theme")}</label>
+      <div className="theme-grid" role="radiogroup" aria-label={L("화면 테마", "Theme")}>
         {THEME_CARDS.map((c) => {
           const on = (!config.theme || config.theme === "apple" ? "auto" : config.theme) === c.value;
           return (
@@ -1441,7 +1448,7 @@ export function SettingsEditor({
       </p>
 
       <label>
-        창 투명도: {config.opacity ?? 100}%
+        {L("창 투명도", "Window opacity")}: {config.opacity ?? 100}%
         <input
           type="range"
           min={20}
@@ -1464,14 +1471,14 @@ export function SettingsEditor({
           checked={config.fadeAll ?? true}
           onChange={(e) => onChange({ ...config, fadeAll: e.target.checked })}
         />
-        버튼과 글자도 같이 흐리게 (주변 사람에게 잘 안 보이게)
+        {L("버튼과 글자도 같이 흐리게 (주변 사람에게 잘 안 보이게)", "Fade buttons and text too (harder for others to read)")}
       </label>
-      <label>뒤가 비치는 모양</label>
-      <div className="segmented" role="radiogroup" aria-label="뒤가 비치는 모양">
+      <label>{L("뒤가 비치는 모양", "See-through style")}</label>
+      <div className="segmented" role="radiogroup" aria-label={L("뒤가 비치는 모양", "See-through style")}>
         {(
           [
-            ["clear", "맑게"],
-            ["blur", "흐린 유리"],
+            ["clear", L("맑게", "Clear")],
+            ["blur", L("흐린 유리", "Frosted glass")],
           ] as const
         ).map(([v, name]) => {
           const on = (config.glass ?? "clear") === v;
@@ -1491,8 +1498,8 @@ export function SettingsEditor({
       </div>
       <p className="hint">
         {(config.glass ?? "clear") === "blur"
-          ? "뒤에 있는 화면이 뿌옇게 흐려져 비쳐요 (Windows 설정의 '투명 효과'가 켜져 있어야 해요). 투명도를 낮출수록 더 많이 비쳐요."
-          : "뒤에 있는 화면이 또렷하게 비쳐요. 투명도를 낮출수록 더 많이 비쳐요."}
+          ? L("뒤에 있는 화면이 뿌옇게 흐려져 비쳐요 (Windows 설정의 '투명 효과'가 켜져 있어야 해요). 투명도를 낮출수록 더 많이 비쳐요.", "What's behind shows through blurred (Windows 'Transparency effects' must be on). Lower opacity shows more.")
+          : L("뒤에 있는 화면이 또렷하게 비쳐요. 투명도를 낮출수록 더 많이 비쳐요.", "What's behind shows through clearly. Lower opacity shows more.")}
       </p>
       <label className="check">
         <input
@@ -1500,11 +1507,10 @@ export function SettingsEditor({
           checked={!!config.clearOnHover}
           onChange={(e) => onChange({ ...config, clearOnHover: e.target.checked })}
         />
-        마우스를 올리면 선명하게
+        {L("마우스를 올리면 선명하게", "Solid when the mouse is over it")}
       </label>
       <p className="hint">
-        슬라이더를 움직이는 동안 미리 보여요. 편집하는 동안은 항상 선명하게 보입니다. ‘마우스를 올리면 선명하게’를 켜면
-        평소엔 뒤가 비치다가 마우스를 올리는 순간 불투명해져요.
+        {L(<>슬라이더를 움직이는 동안 미리 보여요. 편집하는 동안은 항상 선명하게 보입니다. ‘마우스를 올리면 선명하게’를 켜면 평소엔 뒤가 비치다가 마우스를 올리는 순간 불투명해져요.</>, <>You see a preview while moving the slider. While editing it's always solid. With 'Solid when the mouse is over it', the window is see-through until the mouse moves over it.</>)}
       </p>
 
       <label className="check">
@@ -1513,11 +1519,10 @@ export function SettingsEditor({
           checked={config.alwaysOnTop ?? true}
           onChange={(e) => onChange({ ...config, alwaysOnTop: e.target.checked })}
         />
-        항상 맨 위에 두기
+        {L("항상 맨 위에 두기", "Always on top")}
       </label>
       <p className="hint">
-        켜 두면 QuickDeck이 늘 다른 창보다 위에 떠 있어요. 끄면 보통 프로그램처럼 다른 창을 누를 때 그 아래로 가려지고,
-        QuickDeck을 누르거나 창 보이기 단축키를 누르면 다시 앞으로 나와요. (가장자리 자동 숨김을 켜면 항상 위에 있어요)
+        {L(<>켜 두면 QuickDeck이 늘 다른 창보다 위에 떠 있어요. 끄면 보통 프로그램처럼 다른 창을 누를 때 그 아래로 가려지고, QuickDeck을 누르거나 창 보이기 단축키를 누르면 다시 앞으로 나와요. (가장자리 자동 숨김을 켜면 항상 위에 있어요)</>, <>When on, QuickDeck always floats above other windows. When off, it behaves like a normal program: other windows cover it when clicked, and clicking QuickDeck or pressing the show hotkey brings it back. (With edge auto-hide it's always on top.)</>)}
       </p>
 
       <label className="check">
@@ -1526,21 +1531,20 @@ export function SettingsEditor({
           checked={!!config.autoHide}
           onChange={(e) => onChange({ ...config, autoHide: e.target.checked })}
         />
-        화면 가장자리에 붙이면 자동으로 숨기기
+        {L("화면 가장자리에 붙이면 자동으로 숨기기", "Auto-hide when docked at a screen edge")}
       </label>
       <p className="hint">
-        창을 화면 왼쪽·오른쪽·위 끝으로 끌어다 붙이면, 마우스가 떠날 때 가장자리로 쏙 들어가요. 마우스를 그 끝에 갖다 대면
-        다시 나와요. 편집하는 동안은 숨지 않아요.
+        {L(<>창을 화면 왼쪽·오른쪽·위 끝으로 끌어다 붙이면, 마우스가 떠날 때 가장자리로 쏙 들어가요. 마우스를 그 끝에 갖다 대면 다시 나와요. 편집하는 동안은 숨지 않아요.</>, <>Drag the window to the left, right or top edge of the screen and it tucks into the edge when the mouse leaves. Move the mouse to that edge to bring it back. It doesn't hide while editing.</>)}
       </p>
 
-      <label>창 보이기 / 숨기기 단축키</label>
+      <label>{L("창 보이기 / 숨기기 단축키", "Show / hide window hotkey")}</label>
       <HotkeyInput
         mode="global"
         value={config.toggleHotkey}
         onChange={(v) => onChange({ ...config, toggleHotkey: v })}
       />
       <label>
-        한 줄에 버튼 수: {config.columns}
+        {L("한 줄에 버튼 수", "Buttons per row")}: {config.columns}
         <input
           type="range"
           min={2}
@@ -1550,29 +1554,29 @@ export function SettingsEditor({
         />
       </label>
 
-      <label>프로그램 프리셋 추가</label>
+      <label>{L("프로그램 프리셋 추가", "Add a program preset")}</label>
       <p className="hint">
-        고르면 그 프로그램에서 자주 쓰는 명령이 담긴 폴더가 이 화면에 만들어지고, 그 프로그램이 앞에 오면 자동으로 열려요.
+        {L("고르면 그 프로그램에서 자주 쓰는 명령이 담긴 폴더가 이 화면에 만들어지고, 그 프로그램이 앞에 오면 자동으로 열려요.", "Creates a folder of that program's common commands here; it opens automatically when the program comes to the front.")}
       </p>
       {PRESET_GROUPS.map((g) => (
         <div key={g} className="preset-group">
-          <div className="preset-group-name">{g}</div>
+          <div className="preset-group-name">{pt(g)}</div>
           <div className="chips">
             {APP_PRESETS.filter((p) => p.group === g).map((p) => (
               <button key={p.id} type="button" className="chip preset" onClick={() => onAddPreset(p)}>
                 <span className="preset-icon" style={{ background: p.color }}>
                   {p.icon}
                 </span>
-                {p.name}
+                {pt(p.name)}
               </button>
             ))}
           </div>
         </div>
       ))}
 
-      <label>아이콘</label>
+      <label>{L("아이콘", "Icon")}</label>
       <p className="hint">
-        프로그램 실행·폴더 버튼은 프로그램 아이콘을, 웹사이트 버튼은 사이트 아이콘을 넣어요. 직접 넣은 이미지는 그대로 둡니다.
+        {L("프로그램 실행·폴더 버튼은 프로그램 아이콘을, 웹사이트 버튼은 사이트 아이콘을 넣어요. 직접 넣은 이미지는 그대로 둡니다.", "Program and folder buttons get the program's icon, website buttons get the site's icon. Images you added yourself are kept.")}
       </p>
       <div className="row">
         <button
@@ -1585,23 +1589,23 @@ export function SettingsEditor({
             setApplying(false);
           }}
         >
-          {applying ? "가져오는 중…" : "✨ 모든 버튼에 아이콘 넣기"}
+          {applying ? L("가져오는 중…", "Fetching…") : L("✨ 모든 버튼에 아이콘 넣기", "✨ Add icons to all buttons")}
         </button>
       </div>
 
       <RemoteSection onNotice={onNotice} />
 
-      <label>설정 백업</label>
-      <p className="hint">저장할 때마다 이전 설정이 자동으로 백업돼요 (최근 30개). 다른 PC로 옮길 때는 내보내기를 쓰세요.</p>
+      <label>{L("설정 백업", "Settings backup")}</label>
+      <p className="hint">{L("저장할 때마다 이전 설정이 자동으로 백업돼요 (최근 30개). 다른 PC로 옮길 때는 내보내기를 쓰세요.", "Each save backs up the previous settings automatically (last 30). To move to another PC, use Export.")}</p>
       <div className="row">
         <button type="button" className="small" onClick={exportConfig}>
-          내보내기
+          {L("내보내기", "Export")}
         </button>
         <button type="button" className="small" onClick={importConfig}>
-          가져오기 / 백업에서 복원
+          {L("가져오기 / 백업에서 복원", "Import / restore from backup")}
         </button>
         <button type="button" className="small ghost" onClick={() => invoke("open_backup_folder")}>
-          백업 폴더 열기
+          {L("백업 폴더 열기", "Open backup folder")}
         </button>
       </div>
 
@@ -1619,7 +1623,7 @@ function AboutLine() {
   return (
     <div className="about">
       <b>QuickDeck</b> {version && <span className="about-ver">v{version}</span>}
-      <div>제작 · Lee EunDeok</div>
+      <div>{L("제작", "Made by")} · Lee EunDeok</div>
     </div>
   );
 }

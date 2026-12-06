@@ -18,7 +18,7 @@ use windows_sys::Win32::{
 pub fn file_icon_png(path: &str, size: u32) -> Result<Vec<u8>, String> {
     let lower = path.to_lowercase();
     if lower.ends_with(".lnk") {
-        let link = resolve_lnk(path).ok_or("바로가기를 읽지 못했어요")?;
+        let link = resolve_lnk(path).ok_or(crate::i18n::l("바로가기를 읽지 못했어요", "Couldn't read the shortcut"))?;
         // 바로가기에 따로 지정한 아이콘 → 없거나 실패하면 대상 프로그램 아이콘
         if let Some((icon, index)) = link.icon.filter(|(p, _)| std::path::Path::new(p).is_file()) {
             if let Ok(png) = extract(&icon, index, size) {
@@ -27,11 +27,11 @@ pub fn file_icon_png(path: &str, size: u32) -> Result<Vec<u8>, String> {
         }
         return match link.target {
             Some(t) if std::path::Path::new(&t).is_file() => extract(&t, 0, size),
-            _ => Err("바로가기 대상에서 아이콘을 찾지 못했어요".into()),
+            _ => Err(crate::i18n::l("바로가기 대상에서 아이콘을 찾지 못했어요", "Couldn't find an icon in the shortcut's target").into()),
         };
     }
     if lower.ends_with(".url") {
-        let (icon, index) = url_shortcut_icon(path).ok_or("이 인터넷 바로가기에는 아이콘 정보가 없어요")?;
+        let (icon, index) = url_shortcut_icon(path).ok_or(crate::i18n::l("이 인터넷 바로가기에는 아이콘 정보가 없어요", "This internet shortcut has no icon"))?;
         return extract(&icon, index, size);
     }
     extract(path, 0, size)
@@ -125,7 +125,7 @@ fn extract(path: &str, index: i32, size: u32) -> Result<Vec<u8>, String> {
     let mut hicon: HICON = ptr::null_mut();
     let hr = unsafe { SHDefExtractIconW(wide.as_ptr(), index, 0, &mut hicon, ptr::null_mut(), size) };
     if hr != 0 || hicon.is_null() {
-        return Err("이 파일에서 아이콘을 꺼내지 못했어요".into());
+        return Err(crate::i18n::l("이 파일에서 아이콘을 꺼내지 못했어요", "Couldn't get an icon from this file").into());
     }
     let result = unsafe { icon_to_rgba(hicon) };
     unsafe { DestroyIcon(hicon) };
@@ -137,7 +137,7 @@ fn extract(path: &str, index: i32, size: u32) -> Result<Vec<u8>, String> {
 unsafe fn icon_to_rgba(hicon: HICON) -> Result<(u32, u32, Vec<u8>), String> {
     let mut info: ICONINFO = unsafe { mem::zeroed() };
     if unsafe { GetIconInfo(hicon, &mut info) } == 0 {
-        return Err("아이콘 정보를 읽지 못했어요".into());
+        return Err(crate::i18n::l("아이콘 정보를 읽지 못했어요", "Couldn't read the icon").into());
     }
     let cleanup = |info: &ICONINFO| unsafe {
         if !info.hbmColor.is_null() {
@@ -149,7 +149,7 @@ unsafe fn icon_to_rgba(hicon: HICON) -> Result<(u32, u32, Vec<u8>), String> {
     };
     if info.hbmColor.is_null() {
         cleanup(&info);
-        return Err("흑백 아이콘은 지원하지 않아요".into());
+        return Err(crate::i18n::l("흑백 아이콘은 지원하지 않아요", "Monochrome icons aren't supported").into());
     }
 
     let mut bmp: BITMAP = unsafe { mem::zeroed() };
@@ -157,7 +157,7 @@ unsafe fn icon_to_rgba(hicon: HICON) -> Result<(u32, u32, Vec<u8>), String> {
     let (w, h) = (bmp.bmWidth.max(0) as u32, bmp.bmHeight.max(0) as u32);
     if w == 0 || h == 0 {
         cleanup(&info);
-        return Err("아이콘 크기가 0이에요".into());
+        return Err(crate::i18n::l("아이콘 크기가 0이에요", "The icon has zero size").into());
     }
 
     let mut bmi: BITMAPINFO = unsafe { mem::zeroed() };
@@ -178,7 +178,7 @@ unsafe fn icon_to_rgba(hicon: HICON) -> Result<(u32, u32, Vec<u8>), String> {
     unsafe { ReleaseDC(ptr::null_mut(), hdc) };
     cleanup(&info);
     if lines == 0 {
-        return Err("아이콘 픽셀을 읽지 못했어요".into());
+        return Err(crate::i18n::l("아이콘 픽셀을 읽지 못했어요", "Couldn't read the icon pixels").into());
     }
 
     // BGRA → RGBA. 옛날 아이콘은 알파가 전부 0이라 그대로면 투명해지므로 불투명 처리

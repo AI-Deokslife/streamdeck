@@ -30,11 +30,11 @@ pub fn safe_name(raw: &str, stamp: &str) -> String {
         || ["image", "photo", "blob", "file", "scan", "camera"].contains(&stem.to_lowercase().as_str());
     let stem = if meaningless {
         let kind = if stem.eq_ignore_ascii_case("scan") {
-            "스캔"
+            crate::i18n::l("스캔", "Scan")
         } else if matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "heic" | "webp") {
-            "사진"
+            crate::i18n::l("사진", "Photo")
         } else {
-            "파일"
+            crate::i18n::l("파일", "File")
         };
         format!("{kind}_{stamp}")
     } else {
@@ -64,7 +64,7 @@ pub fn unique_path(dir: &Path, name: &str) -> PathBuf {
 
 /// 받은 내용을 임시 파일에 쓰고, 다 받으면 진짜 이름으로 바꾼다 (중간에 끊기면 반쪽 파일이 남지 않게)
 pub fn save_stream(dir: &Path, name: &str, body: &mut dyn Read) -> Result<PathBuf, String> {
-    fs::create_dir_all(dir).map_err(|e| format!("저장 폴더를 만들지 못했어요: {e}"))?;
+    fs::create_dir_all(dir).map_err(|e| crate::tr!("저장 폴더를 만들지 못했어요: {e}", "Couldn't create the save folder: {e}"))?;
     let target = unique_path(dir, name);
     let tmp = target.with_extension(format!(
         "{}quickdeck-part",
@@ -79,19 +79,19 @@ pub fn save_stream(dir: &Path, name: &str, body: &mut dyn Read) -> Result<PathBu
     match result {
         Ok(n) if n > MAX_BYTES => {
             let _ = fs::remove_file(&tmp);
-            Err(format!("파일이 너무 커요 (최대 {}MB)", MAX_BYTES / 1024 / 1024))
+            Err(crate::tr!("파일이 너무 커요 (최대 {}MB)", "The file is too large (max {} MB)", MAX_BYTES / 1024 / 1024))
         }
         Ok(0) => {
             let _ = fs::remove_file(&tmp);
-            Err("빈 파일이에요".into())
+            Err(crate::i18n::l("빈 파일이에요", "The file is empty").into())
         }
         Ok(_) => {
-            fs::rename(&tmp, &target).map_err(|e| format!("파일을 저장하지 못했어요: {e}"))?;
+            fs::rename(&tmp, &target).map_err(|e| crate::tr!("파일을 저장하지 못했어요: {e}", "Couldn't save the file: {e}"))?;
             Ok(target)
         }
         Err(e) => {
             let _ = fs::remove_file(&tmp);
-            Err(format!("받는 중에 끊겼어요: {e}"))
+            Err(crate::tr!("받는 중에 끊겼어요: {e}", "The transfer was interrupted: {e}"))
         }
     }
 }
@@ -108,11 +108,11 @@ pub fn is_clip_image(path: &Path) -> bool {
 /// 휴대폰은 세로로 찍어도 가로로 저장하고 '90도 돌려서 보여 주세요'만 적어 두기 때문.
 pub fn load_upright(path: &Path) -> Result<image::RgbaImage, String> {
     use image::{DynamicImage, ImageDecoder, ImageReader};
-    let err = |e: image::ImageError| format!("사진을 읽지 못했어요: {e}");
+    let err = |e: image::ImageError| crate::tr!("사진을 읽지 못했어요: {e}", "Couldn't read the photo: {e}");
     let mut decoder = ImageReader::open(path)
-        .map_err(|e| format!("사진을 열지 못했어요: {e}"))?
+        .map_err(|e| crate::tr!("사진을 열지 못했어요: {e}", "Couldn't open the photo: {e}"))?
         .with_guessed_format()
-        .map_err(|e| format!("사진을 열지 못했어요: {e}"))?
+        .map_err(|e| crate::tr!("사진을 열지 못했어요: {e}", "Couldn't open the photo: {e}"))?
         .into_decoder()
         .map_err(err)?;
     let orientation = decoder.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
@@ -131,9 +131,9 @@ pub fn copy_batch_to_clipboard(paths: &[PathBuf], picture: Option<&Path>, with_h
     let bmp = picture.and_then(|p| load_upright(p).ok()).map(|img| to_bmp(&img));
     let names: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
     let html = with_html.then(|| images_html(paths)).filter(|h| !h.is_empty());
-    let _open = Clipboard::new_attempts(10).map_err(|e| format!("클립보드를 열지 못했어요: {e}"))?;
-    raw::empty().map_err(|e| format!("클립보드를 비우지 못했어요: {e}"))?;
-    raw::set_file_list_with(&names, NoClear).map_err(|e| format!("클립보드에 넣지 못했어요: {e}"))?;
+    let _open = Clipboard::new_attempts(10).map_err(|e| crate::tr!("클립보드를 열지 못했어요: {e}", "Couldn't open the clipboard: {e}"))?;
+    raw::empty().map_err(|e| crate::tr!("클립보드를 비우지 못했어요: {e}", "Couldn't clear the clipboard: {e}"))?;
+    raw::set_file_list_with(&names, NoClear).map_err(|e| crate::tr!("클립보드에 넣지 못했어요: {e}", "Couldn't put it on the clipboard: {e}"))?;
     // 그림·웹 문서는 못 넣어도 파일 묶음은 이미 들어갔으니 실패로 치지 않는다
     if let Some(bmp) = bmp {
         let _ = raw::set_bitmap_with(&bmp, NoClear);
@@ -197,9 +197,9 @@ pub fn to_bmp(img: &image::RgbaImage) -> Vec<u8> {
 pub fn copy_image_to_clipboard(path: &Path) -> Result<(), String> {
     let img = load_upright(path)?;
     let (w, h) = img.dimensions();
-    let mut cb = arboard::Clipboard::new().map_err(|e| format!("클립보드를 열지 못했어요: {e}"))?;
+    let mut cb = arboard::Clipboard::new().map_err(|e| crate::tr!("클립보드를 열지 못했어요: {e}", "Couldn't open the clipboard: {e}"))?;
     cb.set_image(arboard::ImageData { width: w as usize, height: h as usize, bytes: img.into_raw().into() })
-        .map_err(|e| format!("클립보드에 넣지 못했어요: {e}"))
+        .map_err(|e| crate::tr!("클립보드에 넣지 못했어요: {e}", "Couldn't put it on the clipboard: {e}"))
 }
 
 /// 파일 이름에 붙일 날짜·시각 (예: 2026-11-10_143012)

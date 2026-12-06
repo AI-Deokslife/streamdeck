@@ -72,7 +72,7 @@ static SEEN: Mutex<Option<HashMap<[u8; 24], u64>>> = Mutex::new(None);
 pub fn check_fresh(nonce: [u8; 24], ts: u64) -> Result<(), &'static str> {
     let now = now_secs();
     if ts.abs_diff(now) > MAX_SKEW {
-        return Err("PC 와 휴대폰의 시계가 10분 넘게 달라요. 휴대폰의 날짜·시간을 '자동'으로 맞춰 주세요");
+        return Err(crate::i18n::l("PC 와 휴대폰의 시계가 10분 넘게 달라요. 휴대폰의 날짜·시간을 '자동'으로 맞춰 주세요", "The PC and phone clocks differ by more than 10 minutes. Set the phone's date and time to automatic"));
     }
     let mut g = SEEN.lock().unwrap();
     let seen = g.get_or_insert_with(HashMap::new);
@@ -80,7 +80,7 @@ pub fn check_fresh(nonce: [u8; 24], ts: u64) -> Result<(), &'static str> {
         seen.retain(|_, t| now.saturating_sub(*t) <= MAX_SKEW * 2);
     }
     if seen.insert(nonce, now).is_some() {
-        return Err("이미 처리한 요청이에요");
+        return Err(crate::i18n::l("이미 처리한 요청이에요", "This request was already handled"));
     }
     Ok(())
 }
@@ -110,7 +110,7 @@ impl<'a, R: Read> FrameReader<'a, R> {
         self.inner.read_exact(&mut len)?;
         let len = u32::from_be_bytes(len) as usize;
         if !(16..=MAX_FRAME).contains(&len) {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "조각 크기가 이상해요"));
+            return Err(io::Error::new(io::ErrorKind::InvalidData, crate::i18n::l("조각 크기가 이상해요", "Invalid chunk size")));
         }
         let mut ct = vec![0u8; len];
         self.inner.read_exact(&mut ct)?;
@@ -120,9 +120,9 @@ impl<'a, R: Read> FrameReader<'a, R> {
         let plain = self
             .cipher
             .decrypt(Nonce::from_slice(&nonce), ct.as_slice())
-            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "파일 내용이 바뀌었어요"))?;
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, crate::i18n::l("파일 내용이 바뀌었어요", "The file contents were altered")))?;
         if plain.len() as u64 > self.remaining {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "파일이 알려 준 크기보다 커요"));
+            return Err(io::Error::new(io::ErrorKind::InvalidData, crate::i18n::l("파일이 알려 준 크기보다 커요", "The file is larger than announced")));
         }
         self.remaining -= plain.len() as u64;
         self.index += 1;
@@ -191,7 +191,7 @@ impl<R: Read> FrameEncoder<R> {
         let ct = self
             .cipher
             .encrypt(Nonce::from_slice(&nonce), plain.as_slice())
-            .map_err(|_| io::Error::other("암호화 실패"))?;
+            .map_err(|_| io::Error::other(crate::i18n::l("암호화 실패", "Encryption failed")))?;
         self.remaining -= want as u64;
         self.index += 1;
         self.out.clear();
