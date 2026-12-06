@@ -9,6 +9,11 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    version: "0.9.26",
+    items: ["휴대폰을 가로로 눕혀도 발표·키보드·음악 탭이 잘리지 않고 한 화면에 다 보여요."],
+    en: ["With the phone turned sideways, the Present, Keyboard and Music tabs now fit on one screen."],
+  },
+  {
     version: "0.9.25",
     items: ["🌐 메뉴를 영어로 볼 수 있어요. ⚙ 설정 맨 위의 '언어 / Language'에서 고르세요 (자동은 Windows 언어를 따라요). 휴대폰 리모컨도 같이 바뀌어요."],
     en: ["🌐 Menus can now be shown in English. Choose 언어 / Language at the top of ⚙ Settings (Auto follows the Windows language). The phone remote follows it too."],

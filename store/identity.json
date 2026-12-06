@@ -1,0 +1,6 @@
+{
+  "_설명": "Partner Center → 앱 → 제품 관리 → 제품 ID(Product identity) 에 나오는 세 값을 그대로 붙여 넣는다",
+  "name": "Package/Identity/Name 값을 여기에",
+  "publisher": "Package/Identity/Publisher 값을 여기에 (CN=... 으로 시작)",
+  "publisherDisplayName": "Package/Properties/PublisherDisplayName 값을 여기에"
+}

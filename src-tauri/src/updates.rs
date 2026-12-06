@@ -53,6 +53,10 @@ pub fn snooze_update(version: String) {
 
 /// 앱을 켜 두는 동안 계속: 켠 직후 한 번, 그 뒤로 몇 시간마다 새 버전을 확인한다
 pub fn start(app: AppHandle) {
+    // 스토어판은 스토어가 업데이트한다
+    if crate::store::packaged() {
+        return;
+    }
     tauri::async_runtime::spawn(async move {
         tokio_sleep(FIRST_CHECK).await;
         loop {
@@ -64,6 +68,13 @@ pub fn start(app: AppHandle) {
 
 /// 새 버전 확인. manual=true(트레이 메뉴)면 "최신이에요"·오류도 알려 준다.
 pub fn check_in_background(app: AppHandle, manual: bool, delay: Duration) {
+    if crate::store::packaged() {
+        if manual {
+            crate::show_window(&app);
+            status(&app, crate::i18n::l("마이크로소프트 스토어에서 설치한 QuickDeck 은 스토어가 자동으로 업데이트해요", "QuickDeck from the Microsoft Store is updated automatically by the Store").to_string(), "info");
+        }
+        return;
+    }
     tauri::async_runtime::spawn(async move {
         tokio_sleep(delay).await;
         run_check(&app, manual).await;

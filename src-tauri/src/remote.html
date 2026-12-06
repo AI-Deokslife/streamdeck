@@ -374,6 +374,36 @@
   .pr-row button.cover-on { background: #ff453a; color: #fff; }
   body.light .pr-big button:not(.next), body.light .pr-row button:not(.cover-on), body.light .pr-top button:not(.run) { background: rgba(0, 0, 0, 0.07); }
   #present .hintline { margin-top: 0; }
+  /* 가로로 눕힌 휴대폰처럼 낮은 화면: 왼쪽에 큰 이전/다음, 오른쪽 칸에 시간과 버튼 4개 (한 화면에 다 보이게) */
+  @media (max-height: 520px) {
+    #present { padding: 8px 10px; }
+    #present.on { display: grid; grid-template-columns: 1fr minmax(140px, 34%); grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+    .pr-big { grid-column: 1; grid-row: 1 / 3; min-height: 0; gap: 8px; }
+    .pr-big button { border-radius: 18px; font-size: 15px; }
+    .pr-big button b { font-size: 34px; }
+    .pr-top { grid-column: 2; grid-row: 1; gap: 6px; }
+    .pr-time { font-size: 22px; }
+    .pr-top button { padding: 6px 10px; font-size: 12.5px; }
+    .pr-row { grid-column: 2; grid-row: 2; min-height: 0; grid-template-columns: 1fr; grid-auto-rows: minmax(0, 1fr); gap: 6px; }
+    .pr-row button { padding: 4px 6px; font-size: 12.5px; border-radius: 12px; }
+    #present .hintline { display: none; }
+    /* 키보드: 왼쪽에 글 칸과 보내기, 오른쪽에 빠른 키 */
+    #keys { padding: 8px 10px; }
+    #keys.on { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr) auto; gap: 8px 10px; }
+    #keys textarea { grid-column: 1; grid-row: 1; height: 100%; min-height: 56px; padding: 10px; font-size: 15px; }
+    #keys .send { grid-column: 1; grid-row: 2; margin: 0; padding: 10px 0; }
+    #keys .qkeys { grid-column: 2; grid-row: 1 / 3; margin: 0; gap: 6px; grid-auto-rows: minmax(0, 1fr); }
+    #keys .qkeys button { padding: 4px 0; font-size: 12px; }
+    #keys .hintline { display: none; }
+    /* 음악: 왼쪽에 앨범 그림, 오른쪽에 곡 이름·재생 버튼·볼륨 */
+    #music { padding: 8px 14px; text-align: left; }
+    #music.on { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: repeat(4, auto); align-content: center; column-gap: 16px; }
+    #music .art { grid-row: 1 / 5; width: auto; height: min(100%, 40vw); max-height: calc(100dvh - 130px); margin: 0; font-size: 44px; }
+    #music .transport { justify-content: flex-start; gap: 18px; margin: 10px 0; }
+    #music .transport .play { width: 54px; height: 54px; font-size: 24px; }
+    #music .transport button { font-size: 24px; }
+    #music .vol { margin-top: 0; }
+  }
   /* ---------- 보내기 (휴대폰 → PC 사진·파일) ---------- */
   #send { padding: 14px; }
   .bigbtn {
@@ -729,6 +759,8 @@
     return true;
   }
   const params = new URLSearchParams(location.search);
+  // 가로로 눕힌 휴대폰처럼 낮은 화면 (CSS 의 @media (max-height: 520px) 와 같게)
+  const shortScreen = window.matchMedia("(max-height: 520px)");
   // ---------- 열쇠와 암호화 ----------
   // 열쇠는 QR 주소의 # 뒤(#k=...)에만 있어서 네트워크로 나가지 않는다. 휴대폰에 저장해 두고(홈 화면 앱용),
   // 주고받는 내용은 모두 이 열쇠로 암호화한다 (NaCl secretbox, PC 의 remotecrypt.rs 와 같은 방식)
@@ -1562,7 +1594,7 @@
     back.style.visibility = gridShown ? "" : "hidden";
     title.textContent = gridShown ? (title.dataset.deck || "QuickDeck") : id === "pad" ? L("트랙패드", "Trackpad") : id === "keys" ? L("키보드", "Keyboard") : id === "music" ? L("음악", "Music") : id === "send" ? L("보내기", "Send") : id === "present" ? L("발표", "Present") : "QuickDeck";
     if (id === "music") pollMedia();
-    if (id === "pad" || id === "present") { window.scrollTo(0, 0); requestAnimationFrame(fitPad); }
+    if (id === "pad" || id === "present" || shortScreen.matches) { window.scrollTo(0, 0); requestAnimationFrame(fitPad); }
     if (gridShown) requestAnimationFrame(render);
     store.set("tab", id);
   }
@@ -1570,9 +1602,12 @@
   const padEl = document.getElementById("pad");
   const tabbarEl = document.querySelector(".tabbar");
   const presentEl = document.getElementById("present");
+  const keysEl = document.getElementById("keys"), musicEl = document.getElementById("music");
   function fitPad() {
-    // 트랙패드·발표 탭은 화면 남은 높이를 꽉 채운다
-    for (const el of [padEl, presentEl]) {
+    // 트랙패드·발표 탭은 화면 남은 높이를 꽉 채운다. 가로로 눕힌 낮은 화면이면 키보드·음악 탭도 (한 화면에 다 보이게)
+    const short = shortScreen.matches;
+    for (const el of [keysEl, musicEl]) if (!short) el.style.height = "";
+    for (const el of short ? [padEl, presentEl, keysEl, musicEl] : [padEl, presentEl]) {
       if (!el.classList.contains("on")) continue;
       const top = el.getBoundingClientRect().top;
       const bar = tabbarEl.getBoundingClientRect();

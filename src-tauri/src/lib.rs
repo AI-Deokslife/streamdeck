@@ -13,6 +13,7 @@ mod receive;
 mod remote;
 mod remotecrypt;
 mod secret;
+mod store;
 mod widgets;
 mod updates;
 mod winutil;
@@ -612,7 +613,7 @@ fn set_edit_mode(app: AppHandle, state: State<AppState>, on: bool) -> Result<(),
 
 fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     use i18n::l;
-    let autostart_on = app.autolaunch().is_enabled().unwrap_or(false);
+    let autostart_on = if store::packaged() { store::autostart_enabled() } else { app.autolaunch().is_enabled().unwrap_or(false) };
     let toggle = MenuItem::with_id(app, "toggle", l("보이기 / 숨기기", "Show / Hide"), true, None::<&str>)?;
     let edit = MenuItem::with_id(app, "edit", l("버튼 편집", "Edit buttons"), true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", l("설정", "Settings"), true, None::<&str>)?;
@@ -645,8 +646,16 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                 let _ = app.emit("open-settings", ());
             }
             "autostart" => {
-                let al = app.autolaunch();
-                let _ = if al.is_enabled().unwrap_or(false) { al.disable() } else { al.enable() };
+                if store::packaged() {
+                    store::set_autostart(!store::autostart_enabled());
+                    // Windows 설정에서 막혀 켜지지 않았을 수 있으니 실제 상태로 메뉴를 다시 그린다
+                    if let (Some(tray), Ok(menu)) = (app.tray_by_id("main"), tray_menu(app)) {
+                        let _ = tray.set_menu(Some(menu));
+                    }
+                } else {
+                    let al = app.autolaunch();
+                    let _ = if al.is_enabled().unwrap_or(false) { al.disable() } else { al.enable() };
+                }
             }
             "update" => {
                 show_window(app);
