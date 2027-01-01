@@ -689,9 +689,44 @@ fn set_edit_mode(app: AppHandle, state: State<AppState>, on: bool, min_height: O
 
 // ---------------- 트레이 ----------------
 
+fn autostart_enabled(app: &AppHandle) -> bool {
+    if store::packaged() {
+        store::autostart_enabled()
+    } else {
+        app.autolaunch().is_enabled().unwrap_or(false)
+    }
+}
+
+#[tauri::command]
+fn get_autostart(app: AppHandle) -> bool {
+    autostart_enabled(&app)
+}
+
+/// 윈도우를 켤 때 자동 실행. 돌려주는 값 = 실제로 바뀐 상태 (Windows 설정에서 막혀 있으면 그대로일 수 있다)
+#[tauri::command]
+fn set_autostart(app: AppHandle, on: bool) -> bool {
+    if store::packaged() {
+        store::set_autostart(on);
+    } else {
+        let al = app.autolaunch();
+        let _ = if on { al.enable() } else { al.disable() };
+    }
+    // 트레이 메뉴의 체크 표시도 실제 상태로
+    if let (Some(tray), Ok(menu)) = (app.tray_by_id("main"), tray_menu(&app)) {
+        let _ = tray.set_menu(Some(menu));
+    }
+    autostart_enabled(&app)
+}
+
+/// 설정의 '새 버전 확인' (결과는 첫 화면에 알림으로)
+#[tauri::command]
+fn check_updates(app: AppHandle) {
+    updates::check_in_background(app, true, std::time::Duration::ZERO);
+}
+
 fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     use i18n::l;
-    let autostart_on = if store::packaged() { store::autostart_enabled() } else { app.autolaunch().is_enabled().unwrap_or(false) };
+    let autostart_on = autostart_enabled(app);
     let toggle = MenuItem::with_id(app, "toggle", l("보이기 / 숨기기", "Show / Hide"), true, None::<&str>)?;
     let edit = MenuItem::with_id(app, "edit", l("버튼 편집", "Edit buttons"), true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", l("설정", "Settings"), true, None::<&str>)?;
@@ -725,16 +760,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                 let _ = app.emit("open-settings", ());
             }
             "autostart" => {
-                if store::packaged() {
-                    store::set_autostart(!store::autostart_enabled());
-                    // Windows 설정에서 막혀 켜지지 않았을 수 있으니 실제 상태로 메뉴를 다시 그린다
-                    if let (Some(tray), Ok(menu)) = (app.tray_by_id("main"), tray_menu(app)) {
-                        let _ = tray.set_menu(Some(menu));
-                    }
-                } else {
-                    let al = app.autolaunch();
-                    let _ = if al.is_enabled().unwrap_or(false) { al.disable() } else { al.enable() };
-                }
+                set_autostart(app.clone(), !autostart_enabled(app));
             }
             "manual" => {
                 let _ = open_manual(app.clone());
@@ -895,6 +921,9 @@ pub fn run() {
             suggest_name,
             pick_launch_target,
             open_manual,
+            get_autostart,
+            set_autostart,
+            check_updates,
             outbox_pick,
             outbox_drop,
             outbox_text,

@@ -9,6 +9,21 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    version: "0.9.30",
+    items: [
+      "⚙ 설정을 휴대폰 · 모양 · 창 · 도움말·백업 메뉴로 나눠서 찾기 쉬워졌어요.",
+      "휴대폰 연결이 쉬워졌어요. '📱 휴대폰 연결하기'를 누르면 순서대로 알려 주고, 안 될 때 확인할 것도 볼 수 있어요.",
+      "프로그램별 버튼을 한꺼번에 만드는 기능(프리셋)은 '🧩 버튼 묶음'으로 이름을 바꾸고 편집 화면으로 옮겼어요.",
+      "'윈도우를 켤 때 자동 실행'과 '새 버전 확인'을 설정에서도 할 수 있어요.",
+    ],
+    en: [
+      "⚙ Settings is now split into Phone, Look, Window and Help & backup, so things are easier to find.",
+      "Connecting a phone is easier: press '📱 Connect a phone' for step-by-step help, including what to check if it doesn't work.",
+      "Program presets are now called '🧩 Button set' and have moved to the Edit screen.",
+      "'Start with Windows' and 'Check for updates' are now in Settings too.",
+    ],
+  },
+  {
     version: "0.9.29",
     items: ["윈도우를 켤 때 QuickDeck이 자동으로 실행된 경우, 메모장·계산기·작업 관리자 같은 기본 프로그램 버튼이 오류가 나던 문제를 고쳤어요."],
     en: ["Fixed an error when pressing Notepad, Calculator, Task Manager and similar buttons after QuickDeck had started automatically with Windows."],

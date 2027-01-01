@@ -1768,7 +1768,7 @@ kbd {
   line-height: 1.55;
   color: var(--label);
 }
-.remote-steps ol {
+.remote-steps ul {
   margin: 6px 0;
   padding-left: 18px;
 }
@@ -1877,9 +1877,127 @@ kbd {
 
 /* 열 프로그램 고르기, 설정 맨 위 바로 가기: 좁으면 다음 줄로 */
 .launch-pick,
-.quick-links {
+.row.wrap {
   flex-wrap: wrap;
   gap: 6px;
+}
+
+/* 설정은 메뉴를 바꿔도 창 높이가 그대로 (누르려던 메뉴가 움직이지 않게) */
+.modal.steady {
+  height: 100%;
+}
+/* 설정 메뉴 (휴대폰 · 모양 · 창 · 도움말·백업) */
+.editor.settings {
+  padding-top: 0;
+}
+.set-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0 -14px 4px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--separator);
+}
+:root .set-tabs button.set-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 9px 2px 7px;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 2.5px solid transparent;
+  background: transparent;
+  box-shadow: none !important;
+  color: var(--label-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.set-tabs button.set-tab span {
+  font-size: 18px;
+  line-height: 1.15;
+}
+:root .set-tabs button.set-tab:hover {
+  background: var(--fill-3);
+}
+:root .set-tabs button.set-tab.on {
+  color: var(--label);
+  font-weight: 700;
+  border-bottom-color: var(--blue, #0a84ff);
+}
+.set-title {
+  margin: 8px 0 0;
+  font-size: 16px;
+  color: var(--label);
+}
+:root .editor button.big-start {
+  width: 100%;
+  padding: 13px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.set-callout {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: var(--fill-2);
+  color: var(--label);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.qr-steps {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--label);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.qr-steps li + li {
+  margin-top: 8px;
+}
+.more {
+  border-radius: 8px;
+  background: var(--fill-3);
+  padding: 0 11px;
+  color: var(--label);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.more summary {
+  padding: 9px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.more[open] {
+  padding-bottom: 11px;
+}
+.more > *:not(summary) + *:not(summary) {
+  margin-top: 8px;
+}
+.more ol {
+  margin: 0;
+  padding-left: 20px;
+}
+.more li + li {
+  margin-top: 6px;
+}
+.lang-pick {
+  flex-shrink: 0;
+  max-width: 120px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--label);
+  background: var(--fill-2);
+}
+.lang-pick option {
+  color: #111;
+  background: #fff;
 }
 
 /* PC → 휴대폰 보내기 목록 */

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import AppIcon from "./AppIcon";
-import { ButtonEditor, SettingsEditor } from "./Editor";
+import { ButtonEditor, PresetPicker, SettingsEditor } from "./Editor";
 import { prettyHotkey } from "./HotkeyInput";
 import { firstImage, imageToDataUrl } from "./image";
 import { IconPatch, allButtons, canAutoIcon, fetchIcon, iconSource } from "./icons";
@@ -409,6 +409,8 @@ export default function App() {
   // 설정(⚙)은 편집과 따로 연다: 안에서는 편집 모드와 같은 준비(창 키우기·단축키 잠시 해제)를 하고, 닫으면 저장한다
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsOnly, setSettingsOnly] = useState(false);
+  /** 편집 화면의 '버튼 묶음' 고르기 */
+  const [presetsOpen, setPresetsOpen] = useState(false);
   async function openSettings() {
     if (!config || editing) return;
     await startEdit(config);
@@ -423,9 +425,10 @@ export default function App() {
     }
     setSelectedId(null);
     setSettingsOpen(false);
+    setPresetsOpen(false);
   }
   const tileCount =
-    (current ?? view?.buttons ?? []).length + (path.length > 0 ? 1 : 0) + (editing ? 1 : 0) + (editing && copied ? 1 : 0);
+    (current ?? view?.buttons ?? []).length + (path.length > 0 ? 1 : 0) + (editing ? 2 : 0) + (editing && copied ? 1 : 0);
   // 미니 모드에서는 창 모양에 맞춰 칸 수를 바꾼다: 가로로 긴 띠면 한두 줄에 모두, 세로로 긴 띠면 한두 칸
   const MINI_CELL = 40;
   const columns = mini
@@ -462,7 +465,7 @@ export default function App() {
 
   // 편집 중 단축키 (Ctrl+C 복사, Ctrl+V 붙여넣기, Ctrl+D 복제). 핸들러는 매 렌더마다 최신으로 바꿔 끼운다
   const editKeys = useRef<(e: KeyboardEvent) => void>(undefined);
-  const modalOpen = editing && (!!selectedId || settingsOpen);
+  const modalOpen = editing && (!!selectedId || settingsOpen || presetsOpen);
   // Esc 는 늘 지금의 closeModal 을 부른다 (설정을 닫을 때 바꾼 내용까지 저장되도록)
   const closeModalRef = useRef(closeModal);
   closeModalRef.current = closeModal;
@@ -663,6 +666,7 @@ export default function App() {
     setDraft(null);
     setSelectedId(null);
     setSettingsOpen(false);
+    setPresetsOpen(false);
     setSettingsOnly(false);
     // 편집하는 동안 쉬었던 자동 전환을 지금 앞에 있는 프로그램 기준으로 다시 맞춘다
     editingRef.current = false;
@@ -685,6 +689,7 @@ export default function App() {
     const image = launch ? await invoke<string>("get_app_icon", { target: launch }).catch(() => "") : "";
     const folder = presetFolder(p, launch, image);
     editHere((list) => [...list, folder]);
+    setPresetsOpen(false);
     setSelectedId(folder.id);
     // 연결 프로그램이 없는 프리셋(유튜브·Windows 기본)은 설치 위치를 찾을 필요가 없다
     const general = p.apps.length === 0;
@@ -742,8 +747,8 @@ export default function App() {
     const fail = targets.length - ok;
     showToast(
       L(
-        `아이콘 ${ok}개를 넣었어요${fail ? ` · ${fail}개는 찾지 못했어요` : ""}. 확인 후 닫으면 저장돼요`,
-        `Added ${ok} icons${fail ? ` · ${fail} not found` : ""}. They're saved when you close`,
+        `아이콘 ${ok}개를 넣었어요${fail ? ` · ${fail}개는 찾지 못했어요` : ""}. 확인 후 '완료'를 누르면 저장돼요`,
+        `Added ${ok} icons${fail ? ` · ${fail} not found` : ""}. Press 'Done' to save them`,
       ),
       "info",
       5000,
@@ -877,7 +882,7 @@ export default function App() {
               </button>
               <button
                 className="nav-icon gear"
-                title={L("설정 (화면 테마, 칸 수, 프리셋, 휴대폰 리모컨, 백업)", "Settings (theme, columns, presets, phone remote, backup)")}
+                title={L("설정 (휴대폰 연결, 모양, 창, 도움말·백업)", "Settings (phone, look, window, help & backup)")}
                 aria-label={L("설정", "Settings")}
                 onClick={openSettings}
               >
@@ -996,6 +1001,21 @@ export default function App() {
             <span className="tile-label">{t("추가", "하나 더!", "Add")}</span>
           </button>
         )}
+        {editing && (
+          <button
+            className="tile add"
+            onClick={() => {
+              setSelectedId(null);
+              setPresetsOpen(true);
+            }}
+            title={L("프로그램을 고르면 자주 쓰는 버튼을 한꺼번에 만들어요", "Pick a program to add its common buttons at once")}
+          >
+            <span className="app-icon dashed">
+              <span className="glyph">🧩</span>
+            </span>
+            <span className="tile-label">{L("버튼 묶음", "Button set")}</span>
+          </button>
+        )}
         {editing && copied && (
           <button className="tile add" onClick={pasteButton} title={L(`'${copied.label}' 붙여넣기 (Ctrl+V)`, `Paste '${copied.label}' (Ctrl+V)`)}>
             <span className="app-icon dashed">
@@ -1012,7 +1032,7 @@ export default function App() {
         </p>
       )}
 
-      {editing && draft && (selected || settingsOpen) && (
+      {editing && draft && (selected || settingsOpen || presetsOpen) && (
         <div
           className="modal-bg"
           onMouseDown={(e) => {
@@ -1020,7 +1040,7 @@ export default function App() {
             if (e.target === e.currentTarget) closeModal();
           }}
         >
-          <section className="modal" role="dialog" aria-modal="true" aria-label={selected ? L("버튼 편집", "Edit button") : L("설정", "Settings")}>
+          <section className={"modal" + (settingsOpen && !selected ? " steady" : "")} role="dialog" aria-modal="true" aria-label={selected ? L("버튼 편집", "Edit button") : presetsOpen ? L("버튼 묶음 추가", "Add a button set") : L("설정", "Settings")}>
             <header className="modal-head">
               <span className="modal-title">
                 {selected ? (
@@ -1028,13 +1048,25 @@ export default function App() {
                     <span className="modal-kicker">{L("버튼 편집", "Edit button")}</span>
                     {selected.label || L("이름 없는 버튼", "Untitled button")}
                   </>
+                ) : presetsOpen ? (
+                  L("버튼 묶음 추가", "Add a button set")
                 ) : (
-                  <>
-                    <span className="modal-kicker">{L("바꾼 것은 닫을 때 저장돼요", "Changes are saved when you close")}</span>
-                    {L("설정", "Settings")}
-                  </>
+                  L("설정", "Settings")
                 )}
               </span>
+              {settingsOpen && (
+                <select
+                  className="lang-pick"
+                  aria-label="언어 / Language"
+                  title="언어 / Language"
+                  value={draft.language ?? "auto"}
+                  onChange={(e) => setDraft({ ...draft, language: e.target.value as Config["language"] })}
+                >
+                  <option value="auto">🌐 {L("자동", "Auto")}</option>
+                  <option value="ko">🌐 한국어</option>
+                  <option value="en">🌐 English</option>
+                </select>
+              )}
               {settingsOnly && (
                 <button type="button" className="modal-close ghost" onClick={() => finishEdit(false)} title={L("바꾼 것을 저장하지 않고 닫기", "Close without saving changes")}>
                   {L("취소", "Cancel")}
@@ -1069,14 +1101,18 @@ export default function App() {
                 setDraft((d) => d && { ...d, buttons: updateById(d.buttons, id, (b) => (b.label === from ? { ...b, label: name } : b)) })
               }
             />
+          ) : presetsOpen ? (
+            <PresetPicker onAddPreset={addPreset} onApplyAllIcons={applyAllIcons} />
           ) : (
             <SettingsEditor
               config={draft}
               onChange={setDraft}
-              onAddPreset={addPreset}
               onNotice={(t, k) => showToast(t, k ?? "error", 5000)}
-              onApplyAllIcons={applyAllIcons}
               onPreviewOpacity={setPreviewOpacity}
+              onCheckUpdate={() => {
+                closeModal();
+                invoke("check_updates").catch((e) => showToast(String(e)));
+              }}
             />
           )}
             </div>
