@@ -3121,7 +3121,7 @@ dependencies = [
 
 [[package]]
 name = "quickdeck"
-version = "0.9.28"
+version = "0.9.29"
 dependencies = [
  "arboard",
  "base64 0.23.1",
