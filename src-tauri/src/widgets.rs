@@ -60,6 +60,31 @@ pub fn timer_press(id: &str, minutes: u32) {
     });
 }
 
+/// 남은 시간에 더하기. 끝난 뒤라면 그 시간만큼 다시 간다
+pub fn timer_add(id: &str, secs: u64) {
+    let add = Duration::from_secs(secs);
+    with_timers(|t| {
+        let Some(e) = t.get_mut(id) else { return };
+        match e.ends_at {
+            Some(end) => e.ends_at = Some(end + add),
+            None if e.done => {
+                e.done = false;
+                e.remaining = add;
+                e.ends_at = Some(Instant::now() + add);
+            }
+            None => e.remaining += add,
+        }
+    });
+}
+
+pub fn timer_running(id: &str) -> bool {
+    with_timers(|t| t.get(id).is_some_and(|e| e.ends_at.is_some()))
+}
+
+pub fn timer_view(id: &str) -> Option<TimerView> {
+    timer_views().remove(id)
+}
+
 /// 처음 시간으로 되돌리기 (길게 누르기)
 pub fn timer_reset(id: &str) {
     with_timers(|t| {
@@ -92,6 +117,7 @@ fn timer_views() -> HashMap<String, TimerView> {
 pub fn start_watcher(app: AppHandle) {
     thread::spawn(move || loop {
         thread::sleep(Duration::from_millis(400));
+        crate::board::keep_awake();
         let finished: Vec<String> = with_timers(|t| {
             let now = Instant::now();
             t.iter_mut()
@@ -105,7 +131,7 @@ pub fn start_watcher(app: AppHandle) {
                 .collect()
         });
         for id in finished {
-            unsafe { windows_sys::Win32::System::Diagnostics::Debug::MessageBeep(0x40) };
+            crate::board::timer_done(&app, &id);
             let _ = app.emit("timer-done", id);
             crate::remote::bump_version(&app);
         }
@@ -197,6 +223,21 @@ mod tests {
         assert_eq!(timer_views()[id].remaining_ms, paused.remaining_ms, "멈춘 동안 줄면 안 됨");
         timer_reset(id);
         assert_eq!(timer_views()[id].remaining_ms, 300_000);
+    }
+
+    #[test]
+    fn timer_add_minute() {
+        let id = "test-timer-2";
+        timer_add(id, 60); // 시작한 적 없으면 아무 일도 없다
+        assert!(timer_view(id).is_none());
+        timer_press(id, 1);
+        timer_add(id, 60);
+        let v = timer_view(id).unwrap();
+        assert!(v.running && v.remaining_ms > 119_000 && v.remaining_ms <= 120_000);
+        timer_press(id, 1);
+        timer_add(id, 60);
+        let v = timer_view(id).unwrap();
+        assert!(!v.running && v.remaining_ms > 179_000, "멈춘 채로도 늘어난다");
     }
 
     #[test]

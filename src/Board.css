@@ -1,0 +1,193 @@
+/* 큰 화면(선생님 도구): 교실 뒤에서도 보이게 크고 또렷하게 */
+.bd {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3vh;
+  padding: 4vh 4vw 13vh;
+  box-sizing: border-box;
+  overflow: hidden;
+  color: #fff;
+  background: #101828;
+  font-family: "Segoe UI", "Malgun Gothic", sans-serif;
+  text-align: center;
+  user-select: none;
+  transition: background 0.6s;
+}
+.bd-timer.soon {
+  background: #a84300;
+}
+.bd-timer.last {
+  background: #b42318;
+}
+.bd-timer.done {
+  animation: bd-flash 1s steps(1) 6 both;
+  background: #b42318;
+}
+@keyframes bd-flash {
+  50% {
+    background: #fff;
+    color: #b42318;
+  }
+}
+.bd-time {
+  font-size: min(32vw, 62vh);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bd-time.long {
+  font-size: min(20vw, 62vh);
+}
+.bd-time.paused {
+  opacity: 0.55;
+}
+.bd-bar {
+  width: 80vw;
+  height: 2.2vh;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+.bd-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: #fff;
+  transition: width 0.3s linear;
+}
+.bd-sub {
+  font-size: 3.4vh;
+  opacity: 0.8;
+}
+
+.bd-pick {
+  background: #2e1f5e;
+}
+.bd-num {
+  font-size: min(44vw, 56vh);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.bd-num.rolling {
+  opacity: 0.5;
+}
+.bd-num.land {
+  color: #ffd84d;
+  animation: bd-land 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+@keyframes bd-land {
+  from {
+    transform: scale(0.6);
+  }
+}
+.bd-msg {
+  font-size: min(11vw, 24vh);
+  font-weight: 800;
+}
+.bd-drawn {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1vh 1.2vh;
+  max-width: 84vw;
+  min-height: 5.4vh;
+}
+.bd-drawn span {
+  min-width: 5.2vh;
+  padding: 0.5vh 1.2vh;
+  border-radius: 99px;
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 2.8vh;
+}
+
+.bd-qr {
+  color: #111;
+  background: #fff;
+}
+.bd-qr .bd-qr {
+  width: min(72vh, 80vw);
+  height: min(72vh, 80vw);
+}
+.bd-qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.bd-url {
+  display: -webkit-box;
+  max-width: 88vw;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 3.4vh;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.bd-notice {
+  background: #1f3d33;
+}
+.bd-notice .bd-notice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.bd-notice .bd-notice > div {
+  max-width: 100%;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+.bd-ctl {
+  position: absolute;
+  left: 50%;
+  bottom: 3vh;
+  display: flex;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 18px;
+  background: rgba(0, 0, 0, 0.45);
+  transform: translateX(-50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+.bd-ctl.on {
+  opacity: 1;
+  pointer-events: auto;
+}
+.bd .bd-ctl button {
+  min-height: 46px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: none;
+  font: 600 17px "Segoe UI", "Malgun Gothic", sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bd .bd-ctl button:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+.bd .bd-ctl button.main {
+  background: #0a84ff;
+}
+.bd .bd-ctl button.main:hover {
+  background: #3a9cff;
+}

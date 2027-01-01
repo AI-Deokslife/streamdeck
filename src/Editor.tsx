@@ -389,6 +389,57 @@ function ActionFields({
           {L(<>누를 때마다 <b>QuickDeck이 없는 모니터(프로젝터)</b>를 까맣게 가렸다가 다시 보여 줘요. 선생님 화면은 그대로라서 정답이나 다른 창을 학생들에게 보여 주지 않고 준비할 수 있어요. 모니터가 하나뿐이면 그 화면을 가리고, 가린 화면을 누르면 돌아와요.</>, <>Each press blanks <b>the monitors without QuickDeck (the projector)</b> and shows them again. Your own screen stays as is, so you can get things ready without the class seeing answers or other windows. With only one monitor, that screen is blanked; click the black screen to bring it back.</>)}
         </p>
       );
+    case "pick": {
+      const num = (key: "min" | "max", name: string) => (
+        <label className="grow">
+          {name}
+          <input
+            type="number"
+            min={1}
+            max={9999}
+            value={a[key] || ""}
+            onChange={(e) => set({ [key]: Math.max(0, Math.min(9999, Math.floor(Number(e.target.value)) || 0)) })}
+          />
+        </label>
+      );
+      return (
+        <>
+          <div className="row">
+            {num("min", L("처음 번호", "From"))}
+            {num("max", L("끝 번호", "To"))}
+          </div>
+          <label>
+            {L("뺄 번호 (결석·전학 등)", "Numbers to leave out (absent, moved…)")}
+            <input value={a.skip} placeholder={L("예: 3, 7, 12-14", "e.g. 3, 7, 12-14")} onChange={(e) => set({ skip: e.target.value })} />
+          </label>
+          <p className="hint">
+            {L("누를 때마다 한 명씩, 나온 번호는 빼고 뽑아요. 반마다 버튼을 하나씩 만들면 따로 기억해요. QuickDeck을 끄면 처음부터 다시예요.", "Each press picks one number that hasn't come up yet. Make one button per class and each keeps its own record. Quitting QuickDeck starts over.")}
+          </p>
+        </>
+      );
+    }
+    case "qr":
+      return (
+        <>
+          <label>
+            {L("보여 줄 주소 (비워 두면 복사한 주소)", "Address to show (empty = the copied address)")}
+            <input value={a.text} placeholder="https://" onChange={(e) => set({ text: e.target.value })} />
+          </label>
+          <p className="hint">
+            {L("비워 두면 주소창에서 Ctrl+C로 복사한 주소를 QR 코드로 크게 띄워요. 웹 주소가 아닌 글은 띄우지 않아요. 한 번 더 누르면 닫혀요.", "When empty, the address you copied with Ctrl+C is shown as a big QR code. Anything that isn't a web address is never shown. Press again to close.")}
+          </p>
+        </>
+      );
+    case "notice":
+      return (
+        <>
+          <label>
+            {L("큰 화면에 보여 줄 글", "Text to show on the big screen")}
+            <textarea rows={4} value={a.text} placeholder={L("예: 3교시는 과학실에서 해요", "e.g. Period 3 is in the science lab")} onChange={(e) => set({ text: e.target.value })} />
+          </label>
+          <p className="hint">{L("글자 크기는 화면에 꽉 차게 저절로 맞춰져요. 한 번 더 누르면 닫혀요.", "The text is sized to fill the screen. Press again to close.")}</p>
+        </>
+      );
     case "clock":
       return <p className="hint">{L("버튼에 지금 시각이 크게 보이고, 이름 자리에 날짜가 나와요.", "Shows the time in large digits, with the date as its name.")}</p>;
     case "sysInfo":
@@ -417,6 +468,10 @@ function ActionFields({
               </button>
             ))}
           </div>
+          <label className="check">
+            <input type="checkbox" checked={!!a.big} onChange={(e) => set({ big: e.target.checked })} />
+            {L("큰 화면(프로젝터)으로 보기", "Show on the big screen (projector)")}
+          </label>
           <p className="hint">{L("누르면 시작·일시정지, 길게 누르면 처음으로 돌아가요. 끝나면 소리와 알림이 나와요.", "Press to start or pause, hold to reset. A sound and a notice play when it ends.")}</p>
         </>
       );

@@ -6,7 +6,8 @@ import { ButtonEditor, PresetPicker, SettingsEditor } from "./Editor";
 import { prettyHotkey } from "./HotkeyInput";
 import { firstImage, imageToDataUrl } from "./image";
 import { IconPatch, allButtons, canAutoIcon, fetchIcon, iconSource } from "./icons";
-import { AppPreset, presetFolder, pt } from "./presets";
+import { APP_PRESETS, AppPreset, presetFolder, pt } from "./presets";
+import { BoardView, boardButtons, boardTitle } from "./Board";
 import {
   Path,
   buttonsAt,
@@ -83,6 +84,20 @@ export default function App() {
   const [widgets, setWidgets] = useState<WidgetState | null>(null);
   const [now, setNow] = useState(() => new Date());
   const toastTimer = useRef<number>(undefined);
+  /** 큰 화면에 떠 있는 선생님 도구. 타이머 시간이 흐르므로 떠 있는 동안 다시 읽는다 */
+  const [board, setBoard] = useState<BoardView | null>(null);
+  const boardOpen = !!board;
+  useEffect(() => {
+    const un = listen<BoardView | null>("board-changed", (e) => setBoard(e.payload));
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
+  useEffect(() => {
+    if (!boardOpen) return;
+    const t = window.setInterval(() => invoke<BoardView | null>("board_state").then(setBoard).catch(() => {}), 500);
+    return () => window.clearInterval(t);
+  }, [boardOpen]);
   /** 연결 프로그램 때문에 자동으로 연 폴더 (스마트 프로필) */
   const [autoApp, setAutoApp] = useState<string | null>(null);
   const auto = useRef<{ folderPath: Path; returnPath: Path } | null>(null);
@@ -675,7 +690,17 @@ export default function App() {
     syncCurrentApp();
   }
 
-  async function addPreset(p: AppPreset) {
+  /** '바뀐 점' 창에서: 첫 화면에 선생님 도구 폴더를 만들고 편집 화면으로 */
+  async function addTeacherTools() {
+    setWhatsNew(null);
+    const p = APP_PRESETS.find((x) => x.id === "teacher");
+    if (!p || !config || editing) return;
+    setPath([]);
+    await startEdit(config);
+    await addPreset(p, []);
+  }
+
+  async function addPreset(p: AppPreset, at: Path = path) {
     // 설치 경로를 찾아서 "폴더를 누르면 실행"에 넣어 둔다
     let launch = "";
     for (const exe of p.apps) {
@@ -688,7 +713,7 @@ export default function App() {
     // 설치된 프로그램의 아이콘을 폴더 이미지로
     const image = launch ? await invoke<string>("get_app_icon", { target: launch }).catch(() => "") : "";
     const folder = presetFolder(p, launch, image);
-    editHere((list) => [...list, folder]);
+    setDraft((d) => d && { ...d, buttons: updateAt(d.buttons, at, (list) => [...list, folder]) });
     setPresetsOpen(false);
     setSelectedId(folder.id);
     // 연결 프로그램이 없는 프리셋(유튜브·Windows 기본)은 설치 위치를 찾을 필요가 없다
@@ -1120,7 +1145,21 @@ export default function App() {
         </div>
       )}
 
-      {clipQ && clipQ.total > 1 && !editing && !update && (
+      {board && !editing && (
+        <div className="clip-pill board-pill" role="group" aria-label={L("큰 화면", "Big screen")}>
+          <span className="grow">{boardTitle(board)}</span>
+          {boardButtons(board).map(([op, name, main]) => (
+            <button key={op} className={"small " + (main ? "primary" : "ghost")} onClick={() => invoke("board_action", { op }).catch((e) => showToast(String(e)))}>
+              {name}
+            </button>
+          ))}
+          <button className="small ghost" onClick={() => invoke("board_action", { op: "close" })} title={L("큰 화면 닫기", "Close the big screen")}>
+            ✕
+          </button>
+        </div>
+      )}
+
+      {clipQ && clipQ.total > 1 && !editing && !update && !board && (
         <div className="clip-pill" role="group" aria-label={L("받은 사진 붙여 넣기", "Paste received photos")}>
           <span className="grow">
             📋{" "}
@@ -1225,6 +1264,11 @@ export default function App() {
               ))}
             </div>
             <footer className="whatsnew-foot">
+              {whatsNew.entries.some((e) => e.version === "0.9.31") && !allButtons(config.buttons).some((b) => b.action.type === "pick") && (
+                <button type="button" className="small" onClick={addTeacherTools}>
+                  {L("🍎 선생님 도구 추가하기", "🍎 Add teacher tools")}
+                </button>
+              )}
               <button type="button" className="update-go" autoFocus onClick={() => setWhatsNew(null)}>
                 {L("확인", "OK")}
               </button>

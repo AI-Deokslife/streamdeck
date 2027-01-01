@@ -9,6 +9,21 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    version: "0.9.31",
+    items: [
+      "🍎 선생님 도구가 생겼어요. 교실 큰 화면(프로젝터)에 가득 띄우고, 휴대폰으로도 조종할 수 있어요.",
+      "⏱ 큰 화면 타이머: 1분 남으면 색이 바뀌고, 끝나면 소리가 나요. 이미 쓰던 타이머 버튼도 편집에서 '큰 화면으로 보기'를 켜면 돼요.",
+      "🎲 번호 뽑기: 나온 번호는 빼고 뽑고, 결석한 번호도 뺄 수 있어요.",
+      "📱 QR 크게: 복사한 사이트 주소를 QR 코드로 띄워요. 📢 안내판: 적어 둔 글을 크게 보여 줘요.",
+    ],
+    en: [
+      "🍎 New teacher tools fill the classroom screen (projector), and you can control them from your phone.",
+      "⏱ Big timer: changes color with 1 minute left and plays a sound at the end. For an existing timer button, turn on 'Show on the big screen' in Edit.",
+      "🎲 Pick a number: never repeats, and you can leave out absent numbers.",
+      "📱 Big QR code: shows a copied site address as a QR code. 📢 Notice: shows your text in large letters.",
+    ],
+  },
+  {
     version: "0.9.30",
     items: [
       "⚙ 설정을 휴대폰 · 모양 · 창 · 도움말·백업 메뉴로 나눠서 찾기 쉬워졌어요.",

@@ -23,6 +23,8 @@ pub fn run(app: &AppHandle, action: &Action, from_hotkey: bool, inherited_apps: 
         Action::Folder { .. } => Ok(()),
         // 표시만 하는 위젯 (타이머는 lib::execute 가 버튼 id 로 처리)
         Action::Clock {} | Action::SysInfo {} | Action::Timer { .. } | Action::AiUsage {} => Ok(()),
+        // 편집의 '실행해 보기' (보통은 lib::execute 가 버튼 id 로 처리)
+        Action::Pick { .. } | Action::Qr { .. } | Action::Notice { .. } => crate::board::press(app, "__test__", "", action),
         Action::Window { mode } => winutil::arrange_window(mode),
         Action::Cover {} => {
             crate::cover::toggle(app);

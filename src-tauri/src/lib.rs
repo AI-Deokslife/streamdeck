@@ -2,6 +2,7 @@ mod actions;
 mod apppath;
 mod autohide;
 mod autoname;
+mod board;
 mod capture;
 mod config;
 mod cover;
@@ -62,6 +63,7 @@ fn execute(app: &AppHandle, id: &str, long: bool, from_hotkey: bool) -> Result<(
             (Some(a), _) => a.clone(),
             (None, Action::Timer { .. }) => {
                 widgets::timer_reset(id);
+                board::close_if(app, id);
                 remote::bump_version(app);
                 return Ok(());
             }
@@ -71,8 +73,14 @@ fn execute(app: &AppHandle, id: &str, long: bool, from_hotkey: bool) -> Result<(
         button.action.clone()
     };
     match &action {
+        // 선생님 도구: 큰 화면에 띄운다
+        a if board::handles(a) => {
+            board::press(app, id, &button.label, a)?;
+            remote::bump_version(app);
+            Ok(())
+        }
         // 타이머: 짧게 = 시작/일시정지, 길게(따로 정한 동작이 없으면) = 처음으로
-        Action::Timer { minutes } => {
+        Action::Timer { minutes, .. } => {
             widgets::timer_press(id, *minutes);
             remote::bump_version(app);
             Ok(())
@@ -917,6 +925,8 @@ pub fn run() {
             updates::install_update,
             updates::whats_new,
             cover::set_cover,
+            board::board_state,
+            board::board_action,
             outbox_list,
             suggest_name,
             pick_launch_target,

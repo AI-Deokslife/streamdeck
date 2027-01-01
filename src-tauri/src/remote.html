@@ -563,6 +563,19 @@
     .touch { font-size: 11.5px; }
     #pad .speed { display: none; }
   }
+  /* 큰 화면(선생님 도구) 조종 막대 */
+  .board-bar {
+    position: fixed; z-index: 15; display: none; align-items: center; gap: 6px;
+    padding: 8px; border-radius: 18px; background: var(--toast-bg); color: var(--toast-text);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35); font-size: 15px;
+  }
+  .board-bar.on { display: flex; }
+  .board-bar span { flex: 1; min-width: 0; padding-left: 8px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .board-bar button {
+    flex-shrink: 0; min-height: 42px; padding: 0 13px; border: 0; border-radius: 12px;
+    font: inherit; font-weight: 600; color: inherit; background: rgba(128, 128, 128, 0.28);
+  }
+  .board-bar button.main { background: #0a84ff; color: #fff; }
 </style>
 </head>
 <body>
@@ -584,6 +597,8 @@
   <span class="hright"><button class="gear inbtn" id="inBtn" aria-label="PC에서 보낸 파일" title="PC에서 보낸 파일" hidden>📥<i id="inBadge"></i></button><span class="dot" id="dot" title="PC 연결 상태"></span><button class="gear fs" id="fsBtn" aria-label="전체 화면" title="전체 화면 (주소창 숨기기)" hidden>⛶</button><button class="gear" id="gear" aria-label="설정">⚙︎</button><span class="credit">[제작자 : 이은덕]</span></span>
 </header>
 <main id="grid" class="pane on"><div class="msg">PC 에 연결하는 중…</div></main>
+
+<div class="board-bar" id="boardBar" role="group"></div>
 
 <section id="pad" class="pane">
   <div class="touch" id="touch"><span class="touch-hint" data-en="One finger: move the mouse<br />Tap = click · two-finger tap = right click<br />Two fingers up/down = scroll<br /><b>Tap, then touch and drag</b> = drag and drop">한 손가락으로 문지르면 마우스 이동<br />톡 = 클릭 · 두 손가락 톡 = 오른쪽 클릭<br />두 손가락으로 위아래 = 스크롤<br /><b>톡 하고 바로 다시 대고 끌기</b> = 끌어 놓기</span></div>
@@ -980,7 +995,8 @@
     const top = grid.getBoundingClientRect().top;
     const bar = document.querySelector(".tabbar").getBoundingClientRect();
     const bottom = bar.width < bar.height ? window.innerHeight : bar.top; // 옆 메뉴(패드)면 화면 끝까지
-    grid.style.height = Math.max(160, Math.round(bottom - top)) + "px";
+    const extra = boardBar.classList.contains("on") ? boardBar.offsetHeight + 12 : 0; // 아래 조종 막대 자리
+    grid.style.height = Math.max(160, Math.round(bottom - top - extra)) + "px";
   }
   function renderPages(tiles, cols) {
     const key = path.join("/");
@@ -1109,6 +1125,7 @@
       const { j } = await xcall("POST", `/api/press?id=${encodeURIComponent(id)}${long ? "&long=1" : ""}`);
       if (kind === "folder") { if (!j.ok) toast(j.error); return; }
       flash(id, j.ok);
+      poll();
       if (!j.ok) toast(j.error || L("실행하지 못했어요", "Couldn't run it"), 3500);
     } catch {
       setOnline(false);
@@ -1311,6 +1328,7 @@
       follow(j.activeFolder ?? null);
       if (j.out !== undefined && j.out !== outRev) { outRev = j.out; loadInbox(); }
       if (j.cover !== undefined) paintCover(j.cover);
+      if (j.board !== undefined) paintBoard(j.board);
       if (j.lang && setLang(j.lang)) relabel();
     } catch {
       setOnline(false);
@@ -2264,6 +2282,42 @@
   // 슬라이드 쇼를 시작하면 시간도 저절로 시작
   presentEl.querySelector('[data-key="f5"]').addEventListener("click", () => { if (!prStart) prRun.click(); });
   presentEl.querySelector('[data-key="shift+f5"]').addEventListener("click", () => { if (!prStart) prRun.click(); });
+  // --- 큰 화면(선생님 도구) 조종 막대: 버튼·발표 탭 아래에 ---
+  let board = null;
+  function paintBoard(b) {
+    const was = boardBar.classList.contains("on");
+    board = b;
+    const shownTab = isSplit() || grid.classList.contains("on") || presentEl.classList.contains("on");
+    const on = !!b && shownTab;
+    boardBar.classList.toggle("on", on);
+    if (on) {
+      const btn = (cmd, text, cls = "") => `<button data-board="${cmd}" class="${cls}">${text}</button>`;
+      let name = esc(b.label || L("큰 화면", "Big screen")), html = "";
+      if (b.kind === "timer") {
+        name = b.done ? L("⏰ 끝!", "⏰ Done!") : "⏱ " + fmtLeft(b.remainingMs);
+        html = btn("main", b.running ? L("멈춤", "Pause") : b.done ? L("다시", "Again") : L("시작", "Start"), "main") + btn("plus", L("+1분", "+1 min"));
+      } else if (b.kind === "pick") {
+        name = b.over ? L("모두 뽑았어요", "All picked") : b.current ? L(`🎲 ${b.current}번`, `🎲 No. ${b.current}`) : "🎲";
+        html = btn("main", b.over ? L("처음부터", "Start over") : L("다음 번호", "Next"), "main");
+      }
+      boardBar.innerHTML = `<span>${name}</span>${html}${btn("close", "✕")}`;
+      const tab = document.querySelector(".tabbar").getBoundingClientRect();
+      const area = (isSplit() || grid.classList.contains("on") ? grid : presentEl).getBoundingClientRect();
+      boardBar.style.left = area.left + 10 + "px";
+      boardBar.style.width = Math.min(area.width - 20, window.innerWidth - area.left - 20) + "px";
+      boardBar.style.bottom = (tab.width < tab.height ? 10 : window.innerHeight - tab.top + 8) + "px";
+    }
+    if (was !== on && grid.classList.contains("on") && deck) render();
+  }
+  boardBar.addEventListener("click", async (e) => {
+    const cmd = e.target.closest("button")?.dataset.board;
+    if (!cmd) return;
+    if (navigator.vibrate) navigator.vibrate(12);
+    if (cmd === "close") paintBoard(null);
+    await api(`op=board&cmd=${cmd}`);
+    poll();
+  });
+  setInterval(() => { if (board && !document.hidden) paintBoard(board.running ? { ...board, remainingMs: Math.max(0, board.remainingMs - 500) } : board); }, 500);
   let coverOn = false;
   function paintCover(on) {
     coverOn = !!on;

@@ -49,7 +49,27 @@ pub enum Action {
     /// 시계 (버튼에 지금 시각 표시, 누르면 아무 일 없음)
     Clock {},
     /// 타이머: 누르면 시작/일시정지, 길게 누르면 처음으로
-    Timer { minutes: u32 },
+    Timer {
+        minutes: u32,
+        /// true면 프로젝터에 크게 띄운다
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        big: bool,
+    },
+    /// 번호 뽑기: 누를 때마다 안 나온 번호 하나를 큰 화면에
+    Pick {
+        min: u32,
+        max: u32,
+        /// 뺄 번호 (예: "3, 7, 12-14")
+        #[serde(default)]
+        skip: String,
+    },
+    /// QR 코드를 큰 화면에. 비면 복사해 둔 웹 주소로 만든다
+    Qr {
+        #[serde(default)]
+        text: String,
+    },
+    /// 적어 둔 글을 큰 화면에
+    Notice { text: String },
     /// CPU·메모리 사용률 표시
     SysInfo {},
     /// v0.9.11 에만 있던 'AI 사용량' 버튼. 읽을 때 claude.ai 사용량 페이지를 여는 웹사이트 버튼으로 바꾼다
@@ -221,6 +241,18 @@ fn btn(id: &str, label: &str, icon: &str, color: &str, hotkey: &str, action: Act
     }
 }
 
+/// 처음 설치했을 때의 '선생님 도구' (src/presets.ts 의 teacher 묶음과 같게)
+fn teacher_tools() -> Vec<Button> {
+    use crate::i18n::l;
+    vec![
+        btn("t1", l("타이머 5분", "5-min timer"), "⏱", "#c05621", "", Action::Timer { minutes: 5, big: true }),
+        btn("t2", l("번호 뽑기", "Pick a number"), "🎲", "#6b46c1", "", Action::Pick { min: 1, max: 30, skip: String::new() }),
+        btn("t3", l("QR 크게", "Big QR code"), "📱", "#2b6cb0", "", Action::Qr { text: String::new() }),
+        btn("t4", l("안내판", "Notice"), "📢", "#2f855a", "", Action::Notice { text: l("잠시 쉬는 시간이에요", "Short break").into() }),
+        btn("t5", l("화면 가리기", "Blank screen"), "⬛", "#4a5568", "", Action::Cover {}),
+    ]
+}
+
 impl Default for Config {
     fn default() -> Self {
         use crate::i18n::l;
@@ -238,7 +270,7 @@ impl Default for Config {
             buttons: vec![
                 btn("b1", l("메모장", "Notepad"), "📝", "#2b6cb0", "", Action::Launch { target: "notepad.exe".into(), args: String::new() }),
                 btn("b2", l("계산기", "Calculator"), "🧮", "#2f855a", "", Action::Launch { target: "calc.exe".into(), args: String::new() }),
-                btn("b3", l("작업 관리자", "Task Manager"), "📊", "#c05621", "", Action::Keys { keys: "ctrl+shift+esc".into(), app: String::new() }),
+                btn("b3", l("선생님 도구", "Teacher tools"), "🍎", "#c05621", "", Action::Folder { buttons: teacher_tools(), apps: vec![], launch: String::new() }),
                 btn("b4", l("화면 캡처", "Screenshot"), "✂️", "#6b46c1", "", Action::Keys { keys: "win+shift+s".into(), app: String::new() }),
                 btn("b5", l("볼륨 -", "Volume -"), "🔉", "#4a5568", "Ctrl+Alt+Minus", Action::Keys { keys: "volumedown".into(), app: String::new() }),
                 btn("b6", l("볼륨 +", "Volume +"), "🔊", "#4a5568", "Ctrl+Alt+Equal", Action::Keys { keys: "volumeup".into(), app: String::new() }),

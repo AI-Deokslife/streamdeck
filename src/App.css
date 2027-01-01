@@ -2099,6 +2099,7 @@ kbd {
 }
 .whatsnew-foot {
   display: flex;
+  gap: 8px;
   justify-content: flex-end;
   padding: 10px 16px 14px;
   border-top: 0.5px solid var(--separator);
@@ -2874,6 +2875,14 @@ kbd {
 }
 .clip-pill button {
   flex-shrink: 0;
+}
+.board-pill .grow {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+/* 조종 막대에 마지막 줄 버튼이 가리지 않게 */
+.app:has(.board-pill) .grid {
+  padding-bottom: 64px;
 }
 
 /* ---------- 미니 모드: 창을 아주 작게 줄였을 때 (아이콘만 띠처럼) ---------- */

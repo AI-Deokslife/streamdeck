@@ -11,7 +11,10 @@ export type Action =
   | { type: "folder"; buttons: DeckButton[]; apps: string[]; launch: string }
   | { type: "toggle"; first: Action; second: Action; altLabel: string; altIcon: string }
   | { type: "clock" }
-  | { type: "timer"; minutes: number }
+  | { type: "timer"; minutes: number; /** 프로젝터에 크게 */ big?: boolean }
+  | { type: "pick"; min: number; max: number; /** 뺄 번호 (예: "3, 7") */ skip: string }
+  | { type: "qr"; /** 비면 복사해 둔 웹 주소 */ text: string }
+  | { type: "notice"; text: string }
   | { type: "sysInfo" }
   | { type: "window"; mode: WindowMode }
   | { type: "cover" };
@@ -29,7 +32,7 @@ export const WINDOW_MODES: { mode: WindowMode; label: string; icon: string }[] =
 export type ActionType = Action["type"];
 
 /** 버튼 하나에 바로 지정할 수 있는 동작 (기다리기는 단독으로 의미가 없음) */
-export const BUTTON_ACTION_TYPES: ActionType[] = ["folder", "launch", "keys", "url", "text", "script", "multi", "toggle", "window", "cover", "clock", "timer", "sysInfo"];
+export const BUTTON_ACTION_TYPES: ActionType[] = ["folder", "launch", "keys", "url", "text", "script", "multi", "toggle", "window", "timer", "pick", "qr", "notice", "cover", "clock", "sysInfo"];
 /** 토글의 처음/다시 누를 때, 길게 누르기에 넣을 수 있는 동작 */
 export const PART_ACTION_TYPES: ActionType[] = ["launch", "keys", "url", "text", "script", "multi", "window", "cover"];
 /** 멀티 액션의 단계로 넣을 수 있는 동작 */
@@ -120,6 +123,9 @@ export const ACTION_LABELS: Record<ActionType, string> = {
   get toggle() { return L("토글 (누를 때마다 번갈아)", "Toggle (alternate on each press)"); },
   get window() { return L("창 배치 (반쪽·최대화·모니터 이동)", "Window layout (half, maximize, move monitor)"); },
   get cover() { return L("프로젝터 화면 가리기", "Blank the projector"); },
+  get pick() { return L("번호 뽑기 (큰 화면)", "Pick a number (big screen)"); },
+  get qr() { return L("QR 코드 크게 (큰 화면)", "Big QR code (big screen)"); },
+  get notice() { return L("안내판 (큰 화면)", "Notice (big screen)"); },
   get clock() { return L("시계", "Clock"); },
   get timer() { return L("타이머", "Timer"); },
   get sysInfo() { return L("CPU·메모리", "CPU & memory"); },
@@ -137,6 +143,9 @@ export const ACTION_ICONS: Record<ActionType, string> = {
   toggle: "🔁",
   window: "🪟",
   cover: "⬛",
+  pick: "🎲",
+  qr: "📱",
+  notice: "📢",
   clock: "🕒",
   timer: "⏱",
   sysInfo: "📈",
@@ -168,6 +177,12 @@ export function summarizeAction(a: Action): string {
       return WINDOW_MODES.find((m) => m.mode === a.mode)?.label ?? a.mode;
     case "cover":
       return L("가리기 ↔ 보이기", "Blank ↔ Show");
+    case "pick":
+      return `${a.min}–${a.max}`;
+    case "qr":
+      return a.text || L("복사한 주소", "Copied address");
+    case "notice":
+      return a.text.slice(0, 20);
     case "clock":
       return L("지금 시각", "Current time");
     case "timer":
@@ -201,6 +216,12 @@ export function emptyAction(type: ActionType): Action {
       return { type, mode: "left" };
     case "cover":
       return { type };
+    case "pick":
+      return { type, min: 1, max: 30, skip: "" };
+    case "qr":
+      return { type, text: "" };
+    case "notice":
+      return { type, text: "" };
     case "clock":
       return { type };
     case "timer":

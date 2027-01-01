@@ -366,7 +366,7 @@ pub fn status(app: &AppHandle) -> RemoteStatus {
     }
 }
 
-fn qr_svg(text: &str) -> String {
+pub(crate) fn qr_svg(text: &str) -> String {
     use qrcode::{render::svg, QrCode};
     QrCode::new(text.as_bytes())
         .map(|c| {
@@ -547,6 +547,10 @@ trait Host: Send + Sync + 'static {
     fn outbox_rev(&self) -> u64;
     /// 프로젝터 화면을 가리고 있는지
     fn cover_on(&self) -> bool;
+    /// 큰 화면에 떠 있는 선생님 도구 (없으면 null)
+    fn board(&self) -> Value {
+        Value::Null
+    }
     fn outbox(&self) -> Value;
     /// 휴대폰이 받아 갈 파일: (이름, 크기, 내용)
     fn outbox_file(&self, id: &str) -> Option<(String, u64, Box<dyn Read + Send>)>;
@@ -568,6 +572,8 @@ pub enum Control {
     Mute,
     /// 프로젝터 화면 가리기 켜기/끄기 (None = 바꾸기)
     Cover(Option<bool>),
+    /// 큰 화면(선생님 도구) 단추
+    Board(&'static str),
 }
 
 /// 쿼리/본문 → 조작. 값이 이상하면 None
@@ -593,6 +599,7 @@ fn parse_control(op: &str, get: &dyn Fn(&str) -> Option<String>, body: &str) -> 
         })),
         "volume" => num("v").map(|v| Control::Volume(v.clamp(0, 100))),
         "mute" => Some(Control::Mute),
+        "board" => ["main", "plus", "reset", "close"].into_iter().find(|c| get("cmd").as_deref() == Some(*c)).map(Control::Board),
         "cover" => Some(Control::Cover(match get("on").as_deref() {
             Some("1") => Some(true),
             Some("0") => Some(false),
@@ -642,6 +649,10 @@ impl Host for AppHost {
             Control::Media(cmd) => crate::media::media_command(cmd),
             Control::Volume(v) => crate::media::set_volume(v),
             Control::Mute => crate::media::toggle_mute(),
+            Control::Board(op) => {
+                crate::board::act(&self.0, op);
+                Ok(())
+            }
             Control::Cover(on) => {
                 match on {
                     Some(v) => crate::cover::set(&self.0, v),
@@ -711,6 +722,9 @@ impl Host for AppHost {
     }
     fn cover_on(&self) -> bool {
         crate::cover::is_on()
+    }
+    fn board(&self) -> Value {
+        crate::board::brief()
     }
     fn outbox(&self) -> Value {
         json!({ "items": crate::outbox::list() })
@@ -951,12 +965,13 @@ fn route(host: &dyn Host, method: &Method, inner: &str, body: &mut dyn Read) -> 
             let out = host.outbox_rev();
             let cover = host.cover_on();
             if get("v").and_then(|v| v.parse::<u64>().ok()) == Some(version) {
-                return (200, json!({ "changed": false, "version": version, "activeFolder": active, "out": out, "cover": cover, "lang": crate::i18n::code() }));
+                return (200, json!({ "changed": false, "version": version, "activeFolder": active, "out": out, "cover": cover, "board": host.board(), "lang": crate::i18n::code() }));
             }
             let mut deck = host.deck(version);
             deck["activeFolder"] = json!(active);
             deck["out"] = json!(out);
             deck["cover"] = json!(cover);
+            deck["board"] = host.board();
             deck["lang"] = json!(crate::i18n::code());
             (200, deck)
         }
@@ -1020,7 +1035,7 @@ fn deck_json(cfg: &config::Config, version: u64, toggles: &std::collections::Has
                     "on": toggles.get(&b.id).copied().unwrap_or(false),
                     "altLabel": alt_label, "altIcon": alt_icon,
                     "hasLong": b.long_action.is_some() || matches!(b.action, config::Action::Timer { .. }),
-                    "minutes": match &b.action { config::Action::Timer { minutes } => *minutes, _ => 0 },
+                    "minutes": match &b.action { config::Action::Timer { minutes, .. } => *minutes, _ => 0 },
                 })
             })
             .collect()

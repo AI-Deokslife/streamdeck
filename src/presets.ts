@@ -1,13 +1,13 @@
 // 프로그램별 명령 프리셋. 고르면 "프로그램 연결 폴더"가 버튼과 함께 만들어진다.
 // 단축키 형식: "ctrl+s", 공백으로 구분하면 순서대로 (한글의 겹글쇠 Ctrl+N,T → "ctrl+n t")
-import { DeckButton } from "./types";
+import { Action, DeckButton } from "./types";
 import { isEn } from "./i18n";
 
-/** [이름, 아이콘, 보낼 키] — 키 대신 { url } 이면 웹사이트 열기 */
-type Item = [label: string, icon: string, keys: string | { url: string }];
+/** [이름, 아이콘, 보낼 키] — 키 대신 { url } 이면 웹사이트 열기, { action } 이면 그 동작 */
+type Item = [label: string, icon: string, keys: string | { url: string } | { action: Action; color: string }];
 
-export type PresetGroup = "문서·업무" | "회의·소통" | "웹·영상" | "디자인·방송" | "개발·시스템";
-export const PRESET_GROUPS: PresetGroup[] = ["문서·업무", "회의·소통", "웹·영상", "디자인·방송", "개발·시스템"];
+export type PresetGroup = "수업" | "문서·업무" | "회의·소통" | "웹·영상" | "디자인·방송" | "개발·시스템";
+export const PRESET_GROUPS: PresetGroup[] = ["수업", "문서·업무", "회의·소통", "웹·영상", "디자인·방송", "개발·시스템"];
 
 export interface AppPreset {
   id: string;
@@ -25,6 +25,22 @@ export interface AppPreset {
 }
 
 export const APP_PRESETS: AppPreset[] = [
+  {
+    // 처음 설치하면 기본으로 들어 있다 (src-tauri/src/config.rs 의 teacher_tools 와 같게)
+    id: "teacher",
+    group: "수업",
+    name: "선생님 도구",
+    icon: "🍎",
+    color: "#c05621",
+    apps: [],
+    items: [
+      ["타이머 5분", "⏱", { action: { type: "timer", minutes: 5, big: true }, color: "#c05621" }],
+      ["번호 뽑기", "🎲", { action: { type: "pick", min: 1, max: 30, skip: "" }, color: "#6b46c1" }],
+      ["QR 크게", "📱", { action: { type: "qr", text: "" }, color: "#2b6cb0" }],
+      ["안내판", "📢", { action: { type: "notice", text: "잠시 쉬는 시간이에요" }, color: "#2f855a" }],
+      ["화면 가리기", "⬛", { action: { type: "cover" }, color: "#4a5568" }],
+    ],
+  },
   {
     id: "hwp",
     group: "문서·업무",
@@ -449,6 +465,14 @@ export function pt(ko: string): string {
 }
 
 const PRESET_EN: Record<string, string> = {
+  "수업": "Class",
+  "선생님 도구": "Teacher tools",
+  "타이머 5분": "5-min timer",
+  "번호 뽑기": "Pick a number",
+  "QR 크게": "Big QR code",
+  "안내판": "Notice",
+  "잠시 쉬는 시간이에요": "Short break",
+  "화면 가리기": "Blank screen",
   "마이크 켜기/끄기": "Mic on/off",
   "친구추가": "Add friend",
   "이동": "Move",
@@ -630,6 +654,10 @@ const PRESET_EN: Record<string, string> = {
 };
 
 function keyButton([label, icon, keys]: Item, color: string): DeckButton {
+  if (typeof keys === "object" && "action" in keys) {
+    const a = keys.action;
+    return { id: crypto.randomUUID(), label: pt(label), icon, color: keys.color, hotkey: "", action: a.type === "notice" ? { ...a, text: pt(a.text) } : { ...a } };
+  }
   return {
     id: crypto.randomUUID(),
     label: pt(label),

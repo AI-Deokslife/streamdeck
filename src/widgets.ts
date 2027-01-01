@@ -48,7 +48,7 @@ export function widgetFace(b: DeckButton, now: Date, w: WidgetState | null): Wid
       const remaining = t ? t.remainingMs : total;
       return {
         lines: [t?.done ? L("끝!", "Done!") : formatRemaining(remaining)],
-        progress: total ? remaining / total : 0,
+        progress: total ? Math.min(1, remaining / total) : 0,
         state: t?.done ? "done" : t?.running ? "running" : "paused",
       };
     }
