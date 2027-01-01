@@ -248,7 +248,7 @@ fn launch(app: &AppHandle, target: &str, args: &str) -> Result<(), String> {
         return Err(crate::i18n::l("실행할 대상이 비어 있습니다", "Nothing to open").into());
     }
     // 이름만 적은 경우(StarCraft.exe) 아이콘을 가져올 때처럼 설치 위치를 찾아서 실행한다
-    let resolved: Option<String> = if std::path::Path::new(target).exists() {
+    let resolved: Option<String> = if crate::apppath::is_full_path(target) {
         Some(target.to_string())
     } else if looks_like_program_name(target) {
         crate::apppath::resolve(target)
@@ -322,7 +322,7 @@ fn open_url(app: &AppHandle, url: &str, browser: &str) -> Result<(), String> {
     if browser.is_empty() {
         return app.opener().open_url(url, None::<&str>).map_err(|e| crate::tr!("URL 열기 실패: {e}", "Couldn't open the URL: {e}"));
     }
-    let path = if std::path::Path::new(browser).exists() {
+    let path = if crate::apppath::is_full_path(browser) {
         browser.to_string()
     } else {
         crate::apppath::resolve(browser).ok_or_else(|| crate::tr!("{browser} 를 찾을 수 없어요. 브라우저가 설치되어 있는지 확인해 주세요", "Couldn't find {browser}. Check that the browser is installed"))?
@@ -334,7 +334,7 @@ fn open_url(app: &AppHandle, url: &str, browser: &str) -> Result<(), String> {
 
 fn run_exe(app: &AppHandle, path: &str, args: &str) -> Result<(), String> {
     let mut cmd = Command::new(path);
-    if let Some(dir) = std::path::Path::new(path).parent() {
+    if let Some(dir) = std::path::Path::new(path).parent().filter(|d| !d.as_os_str().is_empty()) {
         cmd.current_dir(dir);
     }
     if !args.trim().is_empty() {

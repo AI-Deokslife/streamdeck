@@ -529,7 +529,7 @@ async fn resolve_app_path(exe: String) -> Option<String> {
 async fn get_app_icon(target: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let t = target.trim().trim_matches('"');
-        let path = if std::path::Path::new(t).is_file() {
+        let path = if apppath::is_full_path(t) {
             t.to_string()
         } else {
             apppath::resolve(t).ok_or_else(|| crate::tr!("'{t}' 파일을 찾지 못했어요", "Couldn't find '{t}'"))?

@@ -12,7 +12,7 @@ const MAX_PROGRAM: usize = 24;
 /// 프로그램·파일·폴더 경로 → 이름. 프로그램이면 "Microsoft Excel" 같은 설명, 없으면 파일 이름
 pub fn program(target: &str) -> Option<String> {
     let t = target.trim().trim_matches('"');
-    let path = if Path::new(t).exists() { t.to_string() } else { crate::apppath::resolve(t)? };
+    let path = if crate::apppath::is_full_path(t) { t.to_string() } else { crate::apppath::resolve(t)? };
     let p = Path::new(&path);
     if p.is_dir() {
         return p.file_name().map(|n| n.to_string_lossy().into_owned());

@@ -9,6 +9,11 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    version: "0.9.29",
+    items: ["윈도우를 켤 때 QuickDeck이 자동으로 실행된 경우, 메모장·계산기·작업 관리자 같은 기본 프로그램 버튼이 오류가 나던 문제를 고쳤어요."],
+    en: ["Fixed an error when pressing Notepad, Calculator, Task Manager and similar buttons after QuickDeck had started automatically with Windows."],
+  },
+  {
     version: "0.9.28",
     items: [
       "버튼 만들기가 쉬워졌어요. 프로그램은 '📄 파일 고르기'나 '🪟 실행 중인 프로그램'에서 고르면 되고, 이름과 아이콘이 저절로 들어가요.",

@@ -21,6 +21,14 @@ pub fn quick_resolve(exe: &str) -> Option<String> {
     from_app_paths(exe).or_else(|| from_path_env(exe))
 }
 
+/// 드라이브부터 다 적힌 경로이고 실제로 있을 때만 true.
+/// `notepad.exe` 처럼 이름만 적은 것은 '지금 폴더'에서 찾으면 안 된다: Windows 가 자동 실행한 QuickDeck 의 지금 폴더는
+/// System32 라서, 거기 있는 메모장·계산기가 경로 없는 이름 그대로 실행돼 오류(123)가 났다.
+pub fn is_full_path(target: &str) -> bool {
+    let p = Path::new(target);
+    p.is_absolute() && p.exists()
+}
+
 pub fn resolve(exe: &str) -> Option<String> {
     let exe = exe.trim();
     if exe.is_empty() {
@@ -125,6 +133,19 @@ fn scan_install_dirs(exe: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bare_names_are_not_taken_from_current_folder() {
+        // 테스트의 지금 폴더(src-tauri)에는 Cargo.toml 이 실제로 있다
+        assert!(Path::new("Cargo.toml").exists());
+        assert!(!is_full_path("Cargo.toml"));
+        assert!(!is_full_path("notepad.exe"));
+        assert!(is_full_path(r"C:\Windows\System32\notepad.exe"));
+        // 이름으로 찾은 결과는 늘 전체 경로 → 작업 폴더가 빈칸이 되지 않는다
+        for exe in ["notepad.exe", "calc.exe", "taskmgr.exe"] {
+            assert!(Path::new(&resolve(exe).unwrap()).is_absolute(), "{exe}");
+        }
+    }
 
     #[test]
     fn finds_system_programs() {
