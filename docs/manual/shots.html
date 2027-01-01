@@ -89,6 +89,7 @@
           if (cmd === "installed_browsers") return ["chrome.exe", "msedge.exe", "whale.exe"];
           if (cmd === "plugin:app|version") return "0.8.4";
           if (cmd === "current_app") return view === "auto" ? { exe: "Hwp.exe", folderId: "hwp" } : { exe: "explorer.exe", folderId: null };
+          if (cmd === "get_app_icon" && /notepad/i.test(a?.target ?? "")) throw new Error("그림 없음"); // 메모장은 이모지 그대로
           if (cmd === "get_app_icon") { const c = await cfgPromise; const t = a.target.toLowerCase(); return (t.includes("hwp") ? c.buttons[0] : t.includes("starcraft") ? c.buttons[2] : c.buttons[1]).image; }
           if (cmd === "remote_status") return { enabled: true, running: true, url: "http://192.168.0.12:47823/?t=0123456789abcdef0123456789abcdef", qrSvg: QR_SAMPLE, usbUrl: view === "settings-usb" ? "http://192.168.42.129:47823/?t=0123456789abcdef0123456789abcdef" : null, usbQrSvg: view === "settings-usb" ? QR_SAMPLE : "", usbAllowed: view !== "settings-usb", saveDir: "C:\\Users\\선생님\\Downloads\\QuickDeck", clipImage: true, error: null };
           if (cmd === "plugin:event|listen") { (L[a.event] ||= []).push(a.handler); return a.handler; }
@@ -111,7 +112,7 @@
         if (view === "folder") tile("한글")?.click();
         if (view === "edit-home") { edit(); }
         if (view === "edit") { edit(); await wait(150); tile("메모장")?.click(); }
-        if (view === "edit-icon") { edit(); await wait(150); tile("스타크래프트")?.click(); }
+        if (view === "edit-icon") { edit(); await wait(150); tile("스타크래프트")?.click(); await wait(150); scrollPanelTo(label("아이콘")); }
         if (view === "edit-keys") { edit(); await wait(150); tile("화면 캡처")?.click(); await wait(150); scrollPanelTo(label("보낼 키")); }
         if (view === "edit-folder") { edit(); await wait(150); tile("한글")?.click(); await wait(150); scrollPanelTo(document.querySelector(".folder-info")); }
         if (view === "edit-multi") { edit(); await wait(150); tile("아침 루틴")?.click(); await wait(150); q(".step-head")[1]?.click(); await wait(100); scrollPanelTo(document.querySelector(".steps")); }
@@ -130,6 +131,7 @@
         document.title = "READY";
       })();
     </script>
+    <style>.modal-bg, .modal { animation: none !important; } /* 나타나는 도중에 찍히지 않게 */</style>
   </head>
   <body>
     <div id="root"></div>

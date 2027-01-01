@@ -205,6 +205,32 @@ function TargetAppField({
   );
 }
 
+/** 열 프로그램·파일·폴더를 경로를 외우지 않고 고르기 */
+function LaunchPicker({ onPick }: { onPick: (target: string) => void }) {
+  const [error, setError] = useState("");
+  const pick = (folder: boolean) =>
+    invoke<string | null>("pick_launch_target", { folder })
+      .then((t) => {
+        setError("");
+        if (t) onPick(t);
+      })
+      .catch((e) => setError(String(e)));
+  return (
+    <>
+      <div className="row launch-pick">
+        <button type="button" className="small" onClick={() => pick(false)}>
+          {L("📄 파일 고르기", "📄 Choose file")}
+        </button>
+        <button type="button" className="small" onClick={() => pick(true)}>
+          {L("📁 폴더 고르기", "📁 Choose folder")}
+        </button>
+        <AppPicker label={L("🪟 실행 중인 프로그램", "🪟 Running programs")} onPick={(r) => onPick(r.path || r.exe)} />
+      </div>
+      {error && <p className="hint">{error}</p>}
+    </>
+  );
+}
+
 // ---------------- 동작 하나의 입력 필드 ----------------
 
 function ActionFields({
@@ -224,15 +250,16 @@ function ActionFields({
       return (
         <>
           <label>
-            {L("실행할 프로그램 / 파일 / 폴더 경로", "Program / file / folder path to open")}
+            {L("무엇을 열까요?", "What should it open?")}
             <input
               value={a.target}
-              placeholder={L("예: notepad.exe 또는 C:\\Program Files\\...\\app.exe", "e.g. notepad.exe or C:\\Program Files\\...\\app.exe")}
+              placeholder={L("아래에서 고르거나 직접 입력하세요 (예: notepad.exe)", "Pick below, or type it (e.g. notepad.exe)")}
               onChange={(e) => set({ target: e.target.value })}
             />
           </label>
+          <LaunchPicker onPick={(target) => set({ target })} />
           <label>
-            {L("인자 (선택)", "Arguments (optional)")}
+            {L("실행할 때 덧붙일 값 (고급 · 비워 두어도 돼요)", "Arguments (advanced, optional)")}
             <input value={a.args} onChange={(e) => set({ args: e.target.value })} />
           </label>
         </>
@@ -257,7 +284,7 @@ function ActionFields({
         <>
           <label>
             {L("주소", "Address")}
-            <input value={a.url} onChange={(e) => set({ url: e.target.value })} />
+            <input value={a.url} placeholder={L("예: naver.com", "e.g. google.com")} onChange={(e) => set({ url: e.target.value })} />
           </label>
           <BrowserField value={a.browser || ""} onChange={(browser) => set({ browser })} />
         </>
@@ -761,6 +788,38 @@ interface ButtonEditorProps {
   inherited: string[];
   /** 자동으로 가져온 아이콘을 최신 편집 상태에 반영 */
   onAutoIcon: (id: string, patch: IconPatch) => void;
+  /** 이름이 아직 `from` 그대로면 `name` 으로 바꾼다 */
+  onAutoName: (id: string, from: string, name: string) => void;
+}
+
+const DEFAULT_NAMES = ["새 버튼", "New button"];
+
+/** 새 버튼에서 프로그램·사이트를 정하면 이름을 자동으로 넣는다. 사용자가 이름을 고치면 더는 건드리지 않는다 */
+function useAutoName(button: DeckButton, onAutoName: ButtonEditorProps["onAutoName"]) {
+  const a = button.action;
+  const source = a.type === "launch" || a.type === "url" ? iconSource(a) : null;
+  const key = sourceKey(source);
+  const given = useRef(DEFAULT_NAMES.includes(button.label) ? button.label : null);
+  const latest = useRef(button);
+  latest.current = button;
+  useEffect(() => {
+    if (!source || given.current === null || latest.current.label !== given.current) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      const target = source.kind === "program" ? source.target : source.url;
+      const name = await invoke<string | null>("suggest_name", { kind: source.kind, target }).catch(() => null);
+      if (cancelled || !name || given.current === null || latest.current.label !== given.current) return;
+      const from = given.current;
+      given.current = name;
+      onAutoName(latest.current.id, from, name);
+    }, 700);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+    // 대상(key)이 바뀔 때만
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 }
 
 /** 실행할 프로그램·폴더 연결·웹 주소를 정하면 (입력이 멈추고 잠시 뒤) 아이콘을 자동으로 가져온다.
@@ -815,10 +874,12 @@ export function ButtonEditor({
   onMove,
   inherited,
   onAutoIcon,
+  onAutoName,
 }: ButtonEditorProps) {
   const set = (patch: Partial<DeckButton>) => onChange({ ...button, ...patch });
   const a = button.action;
   const autoBusy = useAutoIcon(button, onAutoIcon);
+  useAutoName(button, onAutoName);
   const currentKey = currentPath.join("/");
 
   function changeType(t: ActionType) {
@@ -836,6 +897,25 @@ export function ButtonEditor({
 
   return (
     <div className="editor">
+      <label>
+        {L("무엇을 하는 버튼인가요?", "What should this button do?")}
+        <TypeSelect value={button.action.type} types={BUTTON_ACTION_TYPES} onChange={changeType} />
+      </label>
+
+      {a.type === "folder" ? (
+        <div className="folder-info">
+          <span>
+            {L(`📂 안에 버튼 ${a.buttons.length}개`, `📂 ${a.buttons.length} buttons inside`)}
+            {countDeep(a.buttons) > a.buttons.length && L(` (하위 폴더 포함 ${countDeep(a.buttons)}개)`, ` (${countDeep(a.buttons)} with subfolders)`)}
+          </span>
+          <button type="button" className="primary" onClick={onOpenFolder}>
+            {L("폴더 열어서 편집 →", "Open folder to edit →")}
+          </button>
+        </div>
+      ) : (
+        <ActionFields action={a} inherited={inherited} onChange={(action) => set({ action })} />
+      )}
+
       <label>
         {L("이름", "Name")}
         <input value={button.label} onChange={(e) => set({ label: e.target.value })} />
@@ -856,25 +936,6 @@ export function ButtonEditor({
         ))}
         <input type="color" value={button.color} onChange={(e) => set({ color: e.target.value })} />
       </div>
-
-      <label>
-        {L("동작", "Action")}
-        <TypeSelect value={button.action.type} types={BUTTON_ACTION_TYPES} onChange={changeType} />
-      </label>
-
-      {a.type === "folder" ? (
-        <div className="folder-info">
-          <span>
-            {L(`📂 안에 버튼 ${a.buttons.length}개`, `📂 ${a.buttons.length} buttons inside`)}
-            {countDeep(a.buttons) > a.buttons.length && L(` (하위 폴더 포함 ${countDeep(a.buttons)}개)`, ` (${countDeep(a.buttons)} with subfolders)`)}
-          </span>
-          <button type="button" className="primary" onClick={onOpenFolder}>
-            {L("폴더 열어서 편집 →", "Open folder to edit →")}
-          </button>
-        </div>
-      ) : (
-        <ActionFields action={a} inherited={inherited} onChange={(action) => set({ action })} />
-      )}
 
       <LongPressFields button={button} onChange={set} inherited={inherited} />
 
@@ -1373,6 +1434,7 @@ export function SettingsEditor({
   onApplyAllIcons,
   onPreviewOpacity,
 }: SettingsProps) {
+  const remoteRef = useRef<HTMLDivElement>(null);
   const [applying, setApplying] = useState(false);
   async function exportConfig() {
     try {
@@ -1405,6 +1467,14 @@ export function SettingsEditor({
 
   return (
     <div className="editor">
+      <div className="row quick-links">
+        <button type="button" className="small" onClick={() => remoteRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+          {L("📱 휴대폰 연결", "📱 Connect phone")}
+        </button>
+        <button type="button" className="small" onClick={() => invoke("open_manual").catch((e) => onNotice(String(e)))}>
+          {L("📖 사용설명서", "📖 User manual (Korean)")}
+        </button>
+      </div>
       <label>
         언어 / Language
         <select
@@ -1593,7 +1663,9 @@ export function SettingsEditor({
         </button>
       </div>
 
-      <RemoteSection onNotice={onNotice} />
+      <div ref={remoteRef}>
+        <RemoteSection onNotice={onNotice} />
+      </div>
 
       <label>{L("설정 백업", "Settings backup")}</label>
       <p className="hint">{L("저장할 때마다 이전 설정이 자동으로 백업돼요 (최근 30개). 다른 PC로 옮길 때는 내보내기를 쓰세요.", "Each save backs up the previous settings automatically (last 30). To move to another PC, use Export.")}</p>

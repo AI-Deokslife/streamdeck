@@ -1875,6 +1875,13 @@ kbd {
   from { opacity: 0; transform: translateY(10px) scale(0.97); }
 }
 
+/* 열 프로그램 고르기, 설정 맨 위 바로 가기: 좁으면 다음 줄로 */
+.launch-pick,
+.quick-links {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 /* PC → 휴대폰 보내기 목록 */
 .out-list {
   list-style: none;

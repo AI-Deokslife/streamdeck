@@ -26,15 +26,31 @@ fn agent() -> ureq::Agent {
         .into()
 }
 
-pub fn fetch(page_url: &str) -> Result<SiteIcon, String> {
-    let mut page = page_url.trim().to_string();
-    if !page.contains("://") {
-        page = format!("https://{page}");
-    }
-    let base = Url::parse(&page).map_err(|_| crate::i18n::l("웹 주소 형식이 아니에요", "That isn't a web address").to_string())?;
+fn web_url(page_url: &str) -> Result<Url, String> {
+    let base = Url::parse(&crate::actions::normalize_url(page_url)).map_err(|_| crate::i18n::l("웹 주소 형식이 아니에요", "That isn't a web address").to_string())?;
     if !matches!(base.scheme(), "http" | "https") {
         return Err(crate::i18n::l("http/https 주소만 아이콘을 가져올 수 있어요", "Icons can only be fetched for http/https addresses").into());
     }
+    Ok(base)
+}
+
+/// 버튼 이름으로 쓸 사이트 이름 (접속이 안 되면 주소에서)
+pub fn site_name(page_url: &str) -> Option<String> {
+    let base = web_url(page_url).ok()?;
+    let host = base.host_str()?.to_string();
+    let html = agent()
+        .get(base.as_str())
+        .header("User-Agent", USER_AGENT)
+        .call()
+        .ok()
+        .and_then(|mut r| r.body_mut().with_config().limit(MAX_PAGE).read_to_vec().ok())
+        .map(|b| String::from_utf8_lossy(&b).into_owned())
+        .unwrap_or_default();
+    Some(crate::autoname::site(&html, &host))
+}
+
+pub fn fetch(page_url: &str) -> Result<SiteIcon, String> {
+    let base = web_url(page_url)?;
     let agent = agent();
 
     // 1) 페이지에서 아이콘 링크 찾기 (실패해도 /favicon.ico 로 넘어감)

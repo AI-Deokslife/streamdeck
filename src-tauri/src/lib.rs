@@ -1,6 +1,7 @@
 mod actions;
 mod apppath;
 mod autohide;
+mod autoname;
 mod capture;
 mod config;
 mod cover;
@@ -29,6 +30,9 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 const TOGGLE_ID: &str = "__toggle__";
+const MANUAL_URL: &str = "https://github.com/AI-Deokslife/streamdeck/blob/main/docs/QuickDeck_%EC%82%AC%EC%9A%A9%EC%84%A4%EB%AA%85%EC%84%9C.pdf";
+/// 다른 프로그램과 겹친다고 이미 알려 준 단축키 (버튼 id + 단축키). 저장할 때마다 되풀이하지 않는다
+static KNOWN_BUSY: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// 시작 시 창 토글 단축키가 다른 프로그램과 겹치면 차례로 시도할 대체 키
 const FALLBACK_TOGGLES: &[&str] = &["Ctrl+Shift+F12", "Ctrl+Shift+F11", "Ctrl+Alt+Shift+D", "Ctrl+Shift+F10"];
 
@@ -91,7 +95,7 @@ fn toggle_registered(app: &AppHandle) -> bool {
 
 /// 시작 시 단축키 등록. 창 토글 키가 실패하면 대체 키로 바꾸고 설정에 저장한다.
 fn register_on_startup(app: &AppHandle, cfg: &mut Config) -> Vec<String> {
-    let mut notices = register_hotkeys(app, cfg);
+    let mut notices = register_hotkeys(app, cfg, false);
     if cfg.toggle_hotkey.trim().is_empty() || toggle_registered(app) {
         return notices;
     }
@@ -99,7 +103,7 @@ fn register_on_startup(app: &AppHandle, cfg: &mut Config) -> Vec<String> {
     for cand in FALLBACK_TOGGLES.iter().filter(|c| **c != old) {
         let mut trial = cfg.clone();
         trial.toggle_hotkey = cand.to_string();
-        let trial_notices = register_hotkeys(app, &trial);
+        let trial_notices = register_hotkeys(app, &trial, false);
         if toggle_registered(app) {
             *cfg = trial;
             let _ = config::save(app, cfg);
@@ -169,13 +173,15 @@ pub(crate) fn show_window(app: &AppHandle) {
 }
 
 /// 설정에 있는 단축키를 모두 다시 등록한다. 실패한 항목은 경고 문자열로 돌려준다.
-fn register_hotkeys(app: &AppHandle, cfg: &Config) -> Vec<String> {
+/// `only_new`: 이미 알려 준 겹침은 빼고 새로 생긴 것만 알린다
+fn register_hotkeys(app: &AppHandle, cfg: &Config, only_new: bool) -> Vec<String> {
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
     let state = app.state::<AppState>();
     let mut map = state.hotkeys.lock().unwrap();
     map.clear();
     let mut warnings = Vec::new();
+    let mut busy: Vec<(String, String)> = Vec::new();
 
     let entries = std::iter::once((TOGGLE_ID.to_string(), crate::i18n::l("창 보이기/숨기기", "Show/hide window").to_string(), cfg.toggle_hotkey.clone()))
         .chain(
@@ -190,23 +196,54 @@ fn register_hotkeys(app: &AppHandle, cfg: &Config) -> Vec<String> {
         }
         let shortcut: Shortcut = match hotkey.parse() {
             Ok(s) => s,
-            Err(e) => {
-                warnings.push(crate::tr!("[{label}] 단축키 형식 오류 '{hotkey}': {e}", "[{label}] Invalid hotkey '{hotkey}': {e}"));
+            Err(_) => {
+                let keys = pretty_keys(&hotkey);
+                warnings.push(crate::tr!("'{label}' 버튼의 단축키({keys})를 알아볼 수 없어요. 편집에서 다시 눌러 정해 주세요", "The hotkey for '{label}' ({keys}) isn't valid. Set it again in Edit"));
                 continue;
             }
         };
         if map.contains_key(&shortcut.id()) {
-            warnings.push(crate::tr!("[{label}] 단축키 '{hotkey}'가 다른 버튼과 겹칩니다", "[{label}] Hotkey '{hotkey}' is already used by another button"));
+            let keys = pretty_keys(&hotkey);
+            warnings.push(crate::tr!("'{label}' 버튼의 단축키({keys})를 다른 버튼도 쓰고 있어요", "The hotkey for '{label}' ({keys}) is already used by another button"));
             continue;
         }
         match gs.register(shortcut) {
             Ok(_) => {
                 map.insert(shortcut.id(), id);
             }
-            Err(e) => warnings.push(crate::tr!("[{label}] '{hotkey}' 등록 실패 (다른 프로그램이 사용 중일 수 있음): {e}", "[{label}] Couldn't register '{hotkey}' (another program may be using it): {e}")),
+            Err(e) => {
+                eprintln!("[{label}] '{hotkey}' 등록 실패: {e}");
+                busy.push((format!("{id}|{hotkey}"), format!("{label} ({})", pretty_keys(&hotkey))));
+            }
         }
     }
+    let mut known = KNOWN_BUSY.lock().unwrap();
+    let tell: Vec<&str> = busy.iter().filter(|(key, _)| !only_new || !known.contains(key)).map(|(_, name)| name.as_str()).collect();
+    if !tell.is_empty() {
+        let list = tell.join(", ");
+        warnings.push(crate::tr!(
+            "다른 프로그램이 이미 쓰는 단축키라 지금은 안 돼요: {list}\n버튼을 누르는 건 그대로 돼요. 편집에서 다른 단축키로 바꿀 수 있어요",
+            "Another program already uses this hotkey, so it won't work for now: {list}\nPressing the button still works. You can pick another hotkey in Edit"
+        ));
+    }
+    *known = busy.into_iter().map(|(key, _)| key).collect();
     warnings
+}
+
+/// 사람이 읽기 쉬운 단축키: "Ctrl+Alt+Minus" → "Ctrl+Alt+-", "Ctrl+KeyK" → "Ctrl+K"
+fn pretty_keys(hotkey: &str) -> String {
+    hotkey
+        .split('+')
+        .map(|k| match k.trim() {
+            "Minus" => "-",
+            "Equal" => "=",
+            "Comma" => ",",
+            "Period" => ".",
+            "Slash" => "/",
+            k => k.strip_prefix("Key").or_else(|| k.strip_prefix("Digit")).filter(|r| r.len() == 1).unwrap_or(k),
+        })
+        .collect::<Vec<_>>()
+        .join("+")
 }
 
 /// 버튼 동작과, 상위 폴더에서 물려받은 대상 프로그램들
@@ -255,7 +292,7 @@ fn save_config(app: AppHandle, state: State<AppState>, cfg: Config) -> Result<Ve
     apply_on_top(&app, &cfg);
     *state.config.lock().unwrap() = cfg.clone();
     remote::bump_version(&app); // 휴대폰 리모컨 화면도 새로 받게
-    Ok(register_hotkeys(&app, &cfg))
+    Ok(register_hotkeys(&app, &cfg, true))
 }
 
 /// 휴대폰 리모컨에서 버튼을 눌렀을 때 (PC 의 버튼 클릭과 같은 동작)
@@ -503,6 +540,41 @@ async fn get_app_icon(target: String) -> Result<String, String> {
     .map_err(|e| e.to_string())?
 }
 
+/// 새 버튼 이름 추천: kind = "program"(경로) / "site"(주소). 알 수 없으면 null
+#[tauri::command]
+async fn suggest_name(kind: String, target: String) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || if kind == "site" { favicon::site_name(&target) } else { autoname::program(&target) })
+        .await
+        .ok()?
+}
+
+/// 버튼이 실행할 파일(또는 폴더) 고르기. 바탕 화면에서 시작하고, 바로 가기를 고르면 실제 프로그램을 돌려준다
+#[tauri::command]
+async fn pick_launch_target(app: AppHandle, folder: bool) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri_plugin_dialog::DialogExt;
+        let title = if folder { i18n::l("열 폴더 고르기", "Choose a folder to open") } else { i18n::l("실행할 프로그램이나 파일 고르기", "Choose a program or file to open") };
+        let mut dlg = app.dialog().file().set_title(title);
+        if let Some(w) = main_window(&app) {
+            dlg = dlg.set_parent(&w);
+        }
+        if let Ok(desktop) = app.path().desktop_dir() {
+            dlg = dlg.set_directory(desktop);
+        }
+        let picked = if folder { dlg.blocking_pick_folder() } else { dlg.blocking_pick_file() };
+        picked.map(|p| p.into_path().map(|p| p.display().to_string()).map_err(|e| e.to_string())).transpose()
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// 사용설명서(PDF)를 브라우저로
+#[tauri::command]
+fn open_manual(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener().open_url(MANUAL_URL, None::<&str>).map_err(|e| e.to_string())
+}
+
 /// 웹사이트 아이콘 (URL 버튼 이미지용). 그 사이트에만 직접 접속한다
 #[tauri::command]
 async fn get_site_icon(url: String) -> Result<favicon::SiteIcon, String> {
@@ -581,7 +653,7 @@ fn hide_window(app: AppHandle) {
 
 /// 편집 모드: 글자 입력이 가능하도록 포커스 허용 + 창 확대. 해제 시 원복.
 #[tauri::command]
-fn set_edit_mode(app: AppHandle, state: State<AppState>, on: bool) -> Result<(), String> {
+fn set_edit_mode(app: AppHandle, state: State<AppState>, on: bool, min_height: Option<f64>) -> Result<(), String> {
     let w = main_window(&app).ok_or(crate::i18n::l("창 없음", "No window"))?;
     let scale = w.scale_factor().map_err(|e| e.to_string())?;
     autohide::set_paused(on);
@@ -596,13 +668,19 @@ fn set_edit_mode(app: AppHandle, state: State<AppState>, on: bool) -> Result<(),
         let _ = app.global_shortcut().unregister_all();
         state.hotkeys.lock().unwrap().clear();
     } else {
-        if let Some(size) = state.saved_size.lock().unwrap().take() {
+        if let Some(mut size) = state.saved_size.lock().unwrap().take() {
+            // 버튼이 늘어 다 안 보이면 그만큼만 키운다 (일부러 아주 작게 쓰는 미니 모드는 그대로, 모니터의 80% 까지)
+            let mini = size.height < 170.0 || size.width < 230.0;
+            if let (Some(need), false) = (min_height, mini) {
+                let screen = w.current_monitor().ok().flatten().map_or(800.0, |m| m.size().height as f64 / scale);
+                size.height = size.height.max(need.min(screen * 0.8));
+            }
             let _ = w.set_size(size);
         }
         winutil::set_no_activate(true);
         let cfg = state.config.lock().unwrap().clone();
         // 경고는 저장할 때(save_config) 이미 화면에 보여줬으므로 여기서는 기록만
-        for warn in register_hotkeys(&app, &cfg) {
+        for warn in register_hotkeys(&app, &cfg, true) {
             eprintln!("{warn}");
         }
     }
@@ -618,6 +696,7 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let edit = MenuItem::with_id(app, "edit", l("버튼 편집", "Edit buttons"), true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", l("설정", "Settings"), true, None::<&str>)?;
     let auto = CheckMenuItem::with_id(app, "autostart", l("Windows 시작 시 자동 실행", "Start with Windows"), true, autostart_on, None::<&str>)?;
+    let manual = MenuItem::with_id(app, "manual", l("사용설명서", "User manual (Korean)"), true, None::<&str>)?;
     let update = MenuItem::with_id(app, "update", l("업데이트 확인", "Check for updates"), true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", l("종료", "Quit"), true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
@@ -625,7 +704,7 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     // 맨 아래: 지금 버전과 만든 사람 (누를 수 없는 안내 줄)
     let version = app.package_info().version.to_string();
     let about = MenuItem::with_id(app, "about", format!("QuickDeck v{version} · {} Lee EunDeok", l("제작", "by")), false, None::<&str>)?;
-    Menu::with_items(app, &[&toggle, &edit, &settings, &sep, &auto, &update, &quit, &sep2, &about])
+    Menu::with_items(app, &[&toggle, &edit, &settings, &sep, &auto, &manual, &update, &quit, &sep2, &about])
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -656,6 +735,9 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                     let al = app.autolaunch();
                     let _ = if al.is_enabled().unwrap_or(false) { al.disable() } else { al.enable() };
                 }
+            }
+            "manual" => {
+                let _ = open_manual(app.clone());
             }
             "update" => {
                 show_window(app);
@@ -810,6 +892,9 @@ pub fn run() {
             updates::whats_new,
             cover::set_cover,
             outbox_list,
+            suggest_name,
+            pick_launch_target,
+            open_manual,
             outbox_pick,
             outbox_drop,
             outbox_text,

@@ -9,6 +9,21 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    version: "0.9.28",
+    items: [
+      "버튼 만들기가 쉬워졌어요. 프로그램은 '📄 파일 고르기'나 '🪟 실행 중인 프로그램'에서 고르면 되고, 이름과 아이콘이 저절로 들어가요.",
+      "사이트 주소는 naver.com처럼 짧게 적어도 열려요.",
+      "설정 맨 위에 '📱 휴대폰 연결'과 '📖 사용설명서' 버튼이 생겼어요.",
+      "버튼이 늘어도 마지막 줄이 잘리지 않고, 단축키가 겹칠 때의 알림도 알아보기 쉽게 바꿨어요.",
+    ],
+    en: [
+      "Making buttons is easier: pick a program with '📄 Choose file' or '🪟 Running programs', and its name and icon are filled in for you.",
+      "Short site addresses like google.com now work.",
+      "Settings now starts with '📱 Connect phone' and '📖 User manual' buttons.",
+      "The last row is no longer cut off as you add buttons, and hotkey conflict notices are easier to read.",
+    ],
+  },
+  {
     version: "0.9.27",
     items: ["휴대폰을 가로로 눕혀도 보내기 탭이 한 화면에 다 보여요. 이제 모든 탭이 가로 화면에 맞아요."],
     en: ["With the phone turned sideways, the Send tab now fits on one screen too, so every tab fits in landscape."],

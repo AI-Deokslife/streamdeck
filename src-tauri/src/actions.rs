@@ -286,8 +286,35 @@ fn looks_like_program_name(t: &str) -> bool {
 /// exe 를 그 프로그램 폴더에서 실행한다 (게임 등은 자기 폴더에서 실행해야 데이터 파일을 찾는다).
 /// 관리자 권한이 필요한 프로그램이면 Windows 권한 확인 창을 거쳐 실행한다.
 /// 웹 주소 열기. browser 가 있으면 그 브라우저로, 없으면 Windows 기본 브라우저로
+/// 주소 다듬기: `naver.com` 처럼 적으면 `https://` 를 붙인다.
+/// mailto:·ms-settings: 같은 다른 종류의 주소와 파일 경로는 그대로 둔다. 내용이 없으면 빈 글
+pub fn normalize_url(url: &str) -> String {
+    let mut u = url.trim();
+    // 미리 적혀 있는 https:// 뒤에 주소를 통째로 붙여 넣은 경우
+    for dup in ["https://https://", "https://http://", "http://http://", "http://https://"] {
+        if u.to_ascii_lowercase().starts_with(dup) {
+            u = &u[u.find("://").unwrap() + 3..];
+        }
+    }
+    if matches!(u.to_ascii_lowercase().as_str(), "" | "http://" | "https://") {
+        return String::new();
+    }
+    if u.contains("://") || u.starts_with("\\\\") {
+        return u.to_string();
+    }
+    if let Some((scheme, rest)) = u.split_once(':') {
+        // "localhost:3000", "naver.com:8080" 은 종류가 아니라 포트 번호
+        let port = rest.starts_with(|c: char| c.is_ascii_digit());
+        let word = !scheme.is_empty() && scheme.chars().all(|c| c.is_ascii_alphanumeric() || "+-".contains(c));
+        if word && !(port && scheme.len() > 1 && !matches!(scheme, "tel" | "sms")) {
+            return u.to_string();
+        }
+    }
+    format!("https://{u}")
+}
+
 fn open_url(app: &AppHandle, url: &str, browser: &str) -> Result<(), String> {
-    let url = url.trim();
+    let url = &normalize_url(url);
     if url.is_empty() {
         return Err(crate::i18n::l("열 주소가 비어 있습니다", "No address to open").into());
     }
@@ -503,6 +530,22 @@ fn parse_key(name: &str) -> Result<Key, String> {
 #[cfg(test)]
 mod launch_tests {
     use super::looks_like_program_name;
+
+    #[test]
+    fn addresses_get_https() {
+        use super::normalize_url as n;
+        assert_eq!(n(" naver.com "), "https://naver.com");
+        assert_eq!(n("www.goe.go.kr/a?b=1:2"), "https://www.goe.go.kr/a?b=1:2");
+        assert_eq!(n("localhost:3000"), "https://localhost:3000");
+        assert_eq!(n("https://https://naver.com"), "https://naver.com");
+        assert_eq!(n("https://http://old.kr"), "http://old.kr");
+        for same in ["https://naver.com", "http://a.kr", "mailto:a@b.kr", "tel:0311234", "ms-settings:display", r"C:\자료\a.html", r"\\서버\자료"] {
+            assert_eq!(n(same), same);
+        }
+        for empty in ["", "  ", "https://", "http://"] {
+            assert_eq!(n(empty), "");
+        }
+    }
 
     #[test]
     fn program_name_detection() {

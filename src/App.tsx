@@ -30,6 +30,14 @@ import "./App.css";
 /** 아이콘 아래 이름 줄 + 간격 */
 const LABEL_SPACE = 23;
 const MIN_ICON = 40;
+
+/** 타일에서 아이콘을 뺀 높이 (이름 + 여백). 테마마다 글자 크기와 여백이 달라 실제로 잰다 */
+function labelSpace(grid: HTMLElement): number {
+  const label = grid.querySelector<HTMLElement>(".tile-label");
+  const tile = label?.closest<HTMLElement>(".tile");
+  const icon = tile?.querySelector<HTMLElement>(".app-icon");
+  return tile && icon && icon.offsetHeight ? Math.max(LABEL_SPACE, tile.offsetHeight - icon.offsetHeight) : LABEL_SPACE;
+}
 const MAX_ICON = 120;
 
 export default function App() {
@@ -440,7 +448,7 @@ export default function App() {
       if (!editing) {
         // 편집 중이 아닐 때는 높이도 고려: 아이콘 + 이름(약 19px) 이 모든 줄에 들어가야 함
         const rows = Math.max(1, Math.ceil(tileCount / columns));
-        const byHeight = (el.clientHeight - padY - rowGap * (rows - 1)) / rows - (mini ? 0 : LABEL_SPACE);
+        const byHeight = Math.floor((el.clientHeight - padY - rowGap * (rows - 1)) / rows - (mini ? 0 : labelSpace(el)));
         size = Math.min(byWidth, byHeight);
       }
       // 너무 작으면 글자가 안 보이므로 하한을 두고(그땐 스크롤), 너무 커도 어색하므로 상한 (미니 모드는 이름이 없어 더 작게까지)
@@ -639,7 +647,18 @@ export default function App() {
         return;
       }
     }
-    await invoke("set_edit_mode", { on: false });
+    // 버튼을 늘렸으면 첫 화면의 모든 줄이 보일 만큼 창을 키운다 (이미 충분하면 그대로)
+    let minHeight: number | null = null;
+    const grid = gridRef.current;
+    if (save && draft && config && grid && draft.buttons.length > config.buttons.length) {
+      const cs = getComputedStyle(grid);
+      const rows = Math.ceil(draft.buttons.length / Math.max(1, draft.columns));
+      const head = document.querySelector<HTMLElement>(".app > header")?.offsetHeight ?? 46;
+      minHeight = Math.ceil(
+        head + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + rows * (MIN_ICON + labelSpace(grid)) + (rows - 1) * (parseFloat(cs.rowGap) || 0) + 4,
+      );
+    }
+    await invoke("set_edit_mode", { on: false, minHeight });
     setEditing(false);
     setDraft(null);
     setSelectedId(null);
@@ -1046,6 +1065,9 @@ export default function App() {
               inherited={inheritedApps(draft.buttons, path)}
               onMove={(to) => moveToFolder(selected, to)}
               onAutoIcon={patchAutoIcon}
+              onAutoName={(id, from, name) =>
+                setDraft((d) => d && { ...d, buttons: updateById(d.buttons, id, (b) => (b.label === from ? { ...b, label: name } : b)) })
+              }
             />
           ) : (
             <SettingsEditor
